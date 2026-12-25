@@ -4367,6 +4367,11 @@ const desenharPlanilha_RV=desenharPlanilha; desenharPlanilha=function(){ const r
     const pb=document.querySelector("#mtPlan .mt-prox button.mt-ok"); if(pb){ pb.textContent="✓ Fiz"; pb.classList.add("rv-fiz"); pb.setAttribute("aria-label","Marcar que fiz"); } }catch(e){ console.error(e); } return r; };
 (function(){ const st=document.createElement("style"); st.textContent="#painelVivo .rv-dentro .bloco.aus{border:0;box-shadow:none;padding:8px 0 0;margin:8px 0 0;border-top:1px solid #eef0f5;border-radius:0;background:transparent}#painelVivo .pv-p2 .lnk{min-height:44px}#mtPlan .mt-ok.rv-fiz{width:auto;min-width:72px;padding:0 12px;border-radius:999px;background:#16a34a;color:#fff;font:700 14px Nunito,system-ui,sans-serif}#mtPlan table .rv-falta{font-size:13px;color:#9aa3b5}#mtPlan table .mt-ok.trav:not(.on){border:0;background:transparent}.cfg-esp{font-size:13px;color:#4b5563}#rvEv .sub,#hojeConteudo .rv-sem{margin-top:8px}"; document.head.appendChild(st); })();
 // ===== Layout Essencial (25/12, Luiz escolheu a opção A): fundo branco, linhas finas, uma informação por vez. Só aparência e textos: nenhuma regra muda aqui =====
+// Qual visual aparece: "A" (Essencial) ou "C" (Quadro AP, em teste a pedido do Luiz). Para trocar, mude só esta letra. Para espiar o outro: ?visual=A ou ?visual=C no endereço.
+const VISUAL_PADRAO="C";
+const VISUAL=(/^[AC]$/.exec((new URLSearchParams(location.search).get("visual")||"").toUpperCase())||[VISUAL_PADRAO])[0];
+document.documentElement.classList.add("visual-"+VISUAL.toLowerCase());
+if(VISUAL==="C"){ const tc=document.querySelector("meta[name=theme-color]"); if(tc) tc.content="#003a7a"; }
 // "9h às 18h24" + "intervalo 12h às 13h", no lugar de "9 – 12/13 – 18:24"
 function horClaro(c){ if(!trabalha(c)) return null; if(c.x) return {h:c.x,iv:""}; const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS)));
   return {h:hBR(e)+" às "+hBR(saidaRel(c)),iv:c.semIv?"":"intervalo "+hBR(iv)+" às "+hBR(iv+60)}; }
@@ -4384,22 +4389,23 @@ const desenharCardTurno_LE=desenharCardTurno; desenharCardTurno=function(){ dese
     +(h.iv?"<div class='le-inf'>Intervalo das "+esc(h.iv.replace("intervalo ",""))+"</div>":"")+(c.s?"<div class='le-inf'>Setor: "+esc(nomeSetor(c.s))+"</div>":"")+(extra?"<div class='le-inf'>"+esc(extra)+"</div>":"")+"</div>"; };
 // Hoje: lista simples no lugar dos botões repetidos
 let leEquipe=false;
-function leLinha(id,t,s,acao,mais){ return "<button class='le-lin' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+"><span><b>"+t+"</b><small>"+s+"</small></span><i aria-hidden='true'>›</i></button>"; }
+function leLinha(id,t,s,acao,mais,num){ return "<button class='le-lin' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+"><span><b>"+t+"</b><small>"+s+"</small></span>"+(VISUAL==="C"&&num!==undefined&&num!==""?"<i class='le-num'>"+num+"</i>":"<i aria-hidden='true'>›</i>")+"</button>"; }
 function leIrTarefas(){ verAba("tarefas"); setTimeout(()=>{ const t=document.getElementById("tarMinhas"); if(t) t.scrollIntoView({block:"start"}); },200); }
 function leAbrirEquipe(){ leEquipe=!leEquipe; leArrumarHoje(); }
 function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=document.getElementById("vHoje"); if(!at||!sec) return; const eu=quemSouEu(), hj=hojeBelem(); let h="";
   if(eu){ const ks=minhasHojeK(eu), f=ks.filter(k=>tarefasFeito[k]).length, p=ks.length-f;
-    h+=leLinha("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":p+" para fazer hoje"+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()"); }
+    h+=leLinha("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":p+" para fazer hoje"+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()","",ks.length?p||"✓":0); }
   else h+=leLinha("leTar","Tarefas","Ver a divisão da equipe","verAba('tarefas')");
-  let fs="Ver os fechamentos"; try{ const inf=infoDiaFech(hj), feito=(fechLista||[]).find(f=>f.data===hj); fs=feito?"O de hoje já foi enviado":inf.fechado?"Clube sem serviço hoje":!inf.resp?fs:inf.resp===eu?"Hoje é você quem envia, ao sair":"Hoje quem envia é "+esc(inf.resp); }catch(e){}
-  h+=leLinha("leFech","Fechamento",fs,"verAba('fechamento')");
+  let fs="Ver os fechamentos", fn=""; try{ const inf=infoDiaFech(hj), feito=(fechLista||[]).find(f=>f.data===hj); fs=feito?"O de hoje já foi enviado":inf.fechado?"Clube sem serviço hoje":!inf.resp?fs:inf.resp===eu?"Hoje é você quem envia, ao sair":"Hoje quem envia é "+esc(inf.resp); if(feito) fn="✓"; else if(!inf.fechado&&inf.resp&&inf.sai) fn=hBR(typeof inf.sai==="number"?inf.sai:min(inf.sai)); }catch(e){}
+  h+=leLinha("leFech","Fechamento",fs,"verAba('fechamento')","",fn);
   const rel=document.getElementById("relHoje"); if(rel){ const n=[...rel.querySelectorAll("b")].filter(b=>/^nº/.test(b.textContent)).map(b=>b.textContent), atr=rel.querySelector(".rel-atr"); rel.style.display="none";
-    h+=leLinha("leRel",(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)"); }
+    h+=leLinha("leRel",VISUAL==="C"&&n.length===1?"Relatório semanal":(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)","",n.length===1?n[0].replace(/\D/g,""):""); }
   const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), fechado=s.fechado[i];
   if(!fechado){ const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
     const atr=papel==="editor"?tr.filter(p=>(statusPresenca(p.nome)||{}).cls==="atr").length:0;
-    h+=leLinha("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):"")+(atr?"<br><em>"+(atr===1?"1 ainda não marcou chegada":atr+" ainda não marcaram chegada")+"</em>":""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); }
+    h+=leLinha("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):"")+(atr?"<br><em>"+(atr===1?"1 ainda não marcou chegada":atr+" ainda não marcaram chegada")+"</em>":""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
   if(at.innerHTML!==h) at.innerHTML=h;
+  if(VISUAL==="C"&&!document.getElementById("leFaixa")) document.getElementById("chegBox").insertAdjacentHTML("afterend","<div id='leFaixa' class='le-faixa' aria-hidden='true'></div>");
   // aviso de ausência esperando a coordenação nunca fica escondido
   const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend&&!fechado);
   const cg=document.querySelector("#chegBox .cheg"); if(cg){ const b=cg.querySelector(":scope > b"), dc=cg.querySelector(".zm-dica"); if(b&&/^Chegada/.test(b.textContent)) b.remove(); if(dc) dc.remove(); }
@@ -4429,7 +4435,16 @@ function leArrumarSemana(){ const k=iso(inicio), estaSem=iso(segunda(new Date())
   let ed=document.getElementById("leEditar"); if(!ed){ cs.insertAdjacentHTML("afterend","<button class='btn linha so-tela' id='leEditar' onclick='alternarEdicao();window.scrollTo(0,0)'>Editar a escala</button>"); ed=document.getElementById("leEditar"); }
   ed.style.display=papel==="editor"&&!editando&&!semanaPassada(inicio)?"":"none";
   const pv=document.getElementById("previa2"), h3=pv&&pv.querySelector("h3"); if(h3&&!h3.dataset.le){ h3.dataset.le="1"; h3.setAttribute("role","button"); h3.tabIndex=0; const ab=()=>{ lePrev=!lePrev; pv.classList.toggle("le-aberta",lePrev); h3.setAttribute("aria-expanded",String(lePrev)); }; h3.onclick=ab; h3.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); ab(); } }; h3.setAttribute("aria-expanded",String(lePrev)); }
-  if(pv) pv.classList.toggle("le-aberta",lePrev); }
+  if(pv) pv.classList.toggle("le-aberta",lePrev); leQuadro(); }
+// Opção C: a semana inteira numa tabela, como no quadro da parede. Tocar num dia mostra os horários completos embaixo
+function leQuadro(){ if(VISUAL!=="C") return; const cs=document.getElementById("cards"); if(!cs) return; let q=document.getElementById("leQuadro");
+  if(!q){ cs.insertAdjacentHTML("beforebegin","<div id='leQuadro' class='le-quadro so-tela'></div>"); q=document.getElementById("leQuadro"); }
+  q.style.display=editando||cs.style.display==="none"?"none":""; if(editando) return; const s=carregar(inicio), eu=quemSouEu(), hj=iso(new Date());
+  const cel=c=>trabalha(c)?"<b>"+hBR(min(c.h))+"</b>":c==="DSR"?"Folga":c==="FERIADO"?"Feriado":c==="AUSENTE"?"Ausente":"—";
+  q.innerHTML="<table><thead><tr><th><span class='sr'>Dia</span></th>"+EQUIPE.map(p=>"<th"+(p.nome===eu?" class='eu'":"")+">"+esc(p.nome)+"</th>").join("")+"</tr></thead><tbody>"+DIAS.map((d,i)=>{ const dt=new Date(inicio); dt.setDate(dt.getDate()+i); const k=iso(dt), comp=ehCompensatoria(k);
+    return "<tr class='"+(k===hj?"hj ":"")+(i===leDia?"sel":"")+"' onclick='irDia("+i+");leVerDia()'><th scope='row'><button aria-label='Ver "+d+"'>"+["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][i]+"<small>"+dmBR(k)+"</small></button></th>"
+      +(s.fechado[i]?"<td colspan='"+EQUIPE.length+"'>Clube fechado: "+esc(s.fechado[i])+"</td>":EQUIPE.map(p=>{ const c=(s.pessoas[p.nome]||[])[i]; return "<td"+(p.nome===eu?" class='eu'":"")+">"+(comp&&c==="FERIADO"?"Folga":cel(c))+"</td>"; }).join(""))+"</tr>"; }).join("")+"</tbody></table><p>O número é a hora de entrada. Toque num dia para ver a saída, o intervalo e o setor.</p>"; }
+function leVerDia(){ const c=document.querySelector("#cards .dia-sel"); if(c&&c.offsetHeight) c.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 const irDia_LE=irDia; irDia=function(i){ if(editando) return irDia_LE.apply(this,arguments); leDia=i; leArrumarSemana(); };
 const desenhar_LE=desenhar; desenhar=function(){ const r=desenhar_LE.apply(this,arguments); try{ document.body.classList.toggle("editando",editando); clarearHorarios(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,arguments); try{ leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
@@ -4445,7 +4460,7 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .bloco h3,.tm-box h3,.rel-box h3,.fech-form h3,.fech-st-t{color:var(--texto);font-size:18px}
   .btn{border-radius:10px} .btn.cheio{box-shadow:none;border-radius:10px} .btn.linha{border-color:var(--azul)} h2{font-size:26px}
   .btn.zap{border-color:var(--linha)}
-  .semana b,h3,.le-hora,.card .tit,h2{font-feature-settings:"lnum"} .seta{border:0;font-size:26px;width:44px;height:44px} .semana b{letter-spacing:0;font-size:16px}
+  .semana b,h3,.le-hora,.card .tit,h2{font-feature-settings:"lnum"!important} .seta{border:0;font-size:26px;width:44px;height:44px} .semana b{letter-spacing:0;font-size:16px}
   .ola-hoje{display:flex;flex-direction:column-reverse;margin:8px 0 20px} .data-hoje{font-size:16px} #hojeRelogio{display:none} .data-hoje{font-size:0} .data-hoje>*{font-size:16px} .data-hoje .selo-esp{font-size:13px;margin-left:8px}
   .card-turno{border:0;border-left:4px solid #ff131d;border-radius:0;box-shadow:none;padding:0 0 0 16px;margin-bottom:18px}
   .le-tag{font-weight:800;font-size:17px;margin-bottom:8px} .le-rot{font-weight:700;font-size:15px;color:var(--cinza)} .le-hora{font:800 34px/1.2 Raleway,sans-serif;letter-spacing:-.5px} .le-inf{font-size:15px}
@@ -4475,7 +4490,25 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   main{padding:16px 20px 100px} .pular-dia{gap:2px} .pular-dia button{min-width:0!important} .pular-dia{box-shadow:none;border-radius:0;border-bottom:1px solid var(--linha);padding:0;margin-bottom:4px;top:64px} .pular-dia .ver-pass{display:none}
   .pular-dia button,.pular-dia button.hj,.pular-dia button.ativo{background:none;color:var(--cinza);border-radius:0;box-shadow:none;border-bottom:3px solid transparent;opacity:1} .pular-dia button.hj b,.pular-dia button b,.pular-dia button.ativo:not(.hj) b{color:var(--texto);font-size:18px;font-feature-settings:"lnum"} .pular-dia button.hj,.pular-dia button.hj b{color:var(--azul)} .pular-dia button.le-sel{border-bottom-color:#ff131d;font-weight:800}
   #cards.um-dia .card:not(.dia-sel){display:none!important}
-}`; document.head.appendChild(st); })();
+}
+@media screen{
+  .visual-a .le-quadro,.visual-a .le-faixa{display:none}
+  .visual-c header{background:#003a7a;color:#fff;border:0} .visual-c .topo .marca small{color:#c9d9ee} .visual-c .circ{background:none;color:#fff;border-color:#ffffff77} .visual-c #btnSino{border-color:transparent} .visual-c .quem-sou{color:#fff} .visual-c #btnEditar{background:#fff;color:#003a7a}
+  /* faixa azul de ponta a ponta */
+  .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#avisoNatal,#leFaixa,#vSemana>.semana,main>section>h2:not(.tit-imp)){background:#003a7a;color:#fff;box-shadow:0 0 0 100vmax #003a7a;clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa){margin-top:-1px} .visual-c body{overflow-x:clip}
+  .visual-c main{padding-top:0} .visual-c #avisoNatal{border:0;padding:12px 48px 8px 0} .visual-c .natal .fechar-natal{color:#fff;top:4px;right:-8px}
+  .visual-c #vHoje>.ola-hoje{padding:14px 0 10px;flex-direction:column} .visual-c .ola-hoje .ola{font-size:21px;font-weight:700} .visual-c .data-hoje{color:#dbe7f6}
+  .visual-c .card-turno{background:none;border:0;padding:0 0 6px;margin:0;color:#fff} .visual-c :is(.le-rot,.le-inf){color:#dbe7f6;font-size:16px} .visual-c .le-hora{font-size:clamp(38px,12.6vw,56px);line-height:1.1;letter-spacing:-2px;margin:4px 0 6px;white-space:normal}
+  .visual-c #chegBox .cheg{background:none;color:#fff;margin:0;padding:10px 0 0} .visual-c #chegBox .btn.cheio{background:#fff;color:#003a7a} .visual-c #chegBox .cheg-obs{color:#dbe7f6}
+  .visual-c #leFaixa{height:26px;position:relative} .visual-c #leFaixa::after,.visual-c main>section>h2:not(.tit-imp)::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:6px;background:linear-gradient(90deg,#004fa3 50%,#ff131d 50%)} .visual-c .atalhos .le-lin:first-child{border-top:0}
+  .visual-c main>section>h2:not(.tit-imp){padding:16px 0 22px;margin-bottom:16px!important;position:relative}
+  .visual-c .le-lin .le-num{font:800 26px Raleway,sans-serif;font-feature-settings:"lnum";color:var(--azul);transform:none!important;white-space:nowrap}
+  .visual-c #vSemana>.semana{padding:6px 0 10px;position:relative} .visual-c #vSemana>.semana::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:6px;background:linear-gradient(90deg,#004fa3 50%,#ff131d 50%)} .visual-c #vSemana .seta{background:none;color:#fff}
+  .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:54px;border-bottom:1px solid var(--linha);text-align:center;color:var(--cinza);font:600 13.5px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:40px;font-weight:700;font-size:13px;color:#46526a} .le-quadro td b{font-size:16px;font-weight:800;color:var(--texto)} .le-quadro .eu,.le-quadro .eu b{color:var(--azul)!important}
+  .le-quadro tr>th:first-child{width:62px;text-align:left} .le-quadro tbody button{all:unset;box-sizing:border-box;width:100%;min-height:44px;padding-left:12px;font:800 15.5px Nunito,sans-serif;color:var(--texto);cursor:pointer;display:flex;flex-direction:column;justify-content:center} .le-quadro tbody button:focus-visible{outline:2px solid var(--azul)} .le-quadro small{font-weight:600;font-size:13px;color:var(--cinza)} .le-quadro tbody tr{cursor:pointer} .le-quadro tr.sel>*{background:#e8f0fa} .le-quadro tr.hj>th{box-shadow:inset 5px 0 0 #ff131d} .le-quadro p{font-size:14.5px;color:var(--cinza);margin:12px 0 4px}
+}
+@media screen and (min-width:761px){ .le-quadro{display:none!important} .visual-c .le-hora{font-size:56px} .visual-c .faixa{z-index:6} }
+@media screen and (max-width:760px){ .visual-c body:not(.editando) .pular-dia{display:none} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} }`; document.head.appendChild(st); })();
 desenhar();
 </script>
 </body>
