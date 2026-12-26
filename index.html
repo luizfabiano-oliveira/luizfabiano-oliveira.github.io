@@ -4423,16 +4423,16 @@ function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=d
   const rel=document.getElementById("relHoje"); if(rel){ const n=[...rel.querySelectorAll("b")].filter(b=>/^nº/.test(b.textContent)).map(b=>b.textContent), atr=rel.querySelector(".rel-atr"); rel.style.display="none";
     por("leRel",(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)","","",!!atr); }
   const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), fechado=s.fechado[i];
-  if(fechado) por("leEq","Equipe hoje","Ninguém trabalha hoje","leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); else { const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
-    const atr=papel==="editor"?tr.filter(p=>(statusPresenca(p.nome)||{}).cls==="atr").length:0;
-    por("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):"")+(atr?"<br><em>"+(atr===1?"1 ainda não marcou chegada":atr+" ainda não marcaram chegada")+"</em>":""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
+  const chefia=papel==="editor"; // coordenação: o Painel da Equipe fica sempre aberto, então a linha "Equipe hoje" só existe para quem é da equipe
+  if(chefia){} else if(fechado) por("leEq","Equipe hoje","Ninguém trabalha hoje","leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); else { const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
+    por("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
   h=agir.concat(ref).join(""); if(at.innerHTML!==h) at.innerHTML=h;
   if(VISUAL==="C"&&!document.getElementById("leFaixa")) document.getElementById("chegBox").insertAdjacentHTML("afterend","<div id='leFaixa' class='le-faixa' aria-hidden='true'></div>");
   const fx=document.getElementById("leFaixa"), na=document.getElementById("avisoNatal"); if(fx&&na&&fx.nextElementSibling!==na) fx.after(na); // a mensagem do dia fica fora da faixa azul, com cor própria
   leSeloRecado(na);
   leEventos();
   // aviso de ausência esperando a coordenação nunca fica escondido
-  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend);
+  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!chefia&&!leEquipe&&!pend); sec.classList.toggle("le-semsv",chefia&&leFechadoHoje());
   const cg=document.querySelector("#chegBox .cheg"); if(cg){ const b=cg.querySelector(":scope > b"), dc=cg.querySelector(".zm-dica"); if(b&&/^Chegada/.test(b.textContent)) b.remove(); if(dc) dc.remove(); }
   document.querySelectorAll("#painelVivo .pv-p").forEach(p=>{ const n=(p.querySelector(".pv-p1 b")||{}).textContent, sp=p.querySelector(".pv-p1 span"), c=(s.pessoas[n]||[])[i], t=horClaro(c); if(sp&&t) sp.textContent=t.h+(c.s?" · "+nomeSetor(c.s):"");
     const ls=[...p.querySelectorAll(":scope > small")]; if(!ls.length) return; const det=document.createElement("details"); det.className="le-det"; det.open=leAbertos.has(n); det.innerHTML="<summary>Ver tarefas</summary>"; ls[0].before(det); ls.forEach(x=>det.appendChild(x));
@@ -4601,6 +4601,7 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   #chegBox .cheg{border:0;padding:0;margin:0 0 18px} #chegBox .cheg .btn.cheio{width:100%;min-height:52px;font-size:17px;margin:0} #chegBox .btn+.cheg-obs{text-align:center} #chegBox .cheg-obs{font-size:14px;margin-top:8px} #intBox .cheg{padding:14px 0}
   .atalhos{display:block;margin:0} .le-lin{display:flex;width:100%;min-height:64px;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:0;border-top:1px solid var(--linha);padding:12px 0;text-align:left;font:inherit;color:var(--texto);cursor:pointer}
   .le-lin b{display:block;font-size:16.5px;font-weight:700} .le-lin small{font-size:14.5px;color:var(--cinza)} .le-lin em{font-style:normal;color:#a3141c} .le-lin i{font-style:normal;font-size:24px;color:#8b96ab} .le-lin[aria-expanded=true] i{transform:rotate(90deg)}
+  #vHoje.le-semsv :is(#painelVivo .pv-tot,#painelVivo .pv-fech,#hojeConteudo>.sub,#hojeConteudo>.pessoas,#hojeConteudo>.pessoa){display:none!important}
   #vHoje.le-fechada #painelVivo,#vHoje.le-fechada #hojeConteudo>.sub,#vHoje.le-fechada #hojeConteudo>.pessoas,#vHoje.le-fechada #hojeConteudo>.pessoa{display:none!important}
   .pv-vivo{border-top:1px solid var(--linha)} .pv-p1 b{font-size:16.5px;font-weight:700} .pv-p1 span{font-size:15px;font-weight:700;color:var(--texto)} .pv-fech{background:none;padding:8px 0;font-size:14px} .pv-falta{color:var(--cinza)} .pv-st{font-size:14px} .le-det summary{min-height:44px;display:flex;align-items:center;color:var(--azul);font-weight:700;font-size:14px;cursor:pointer}
   .sub{font-size:18px} .pessoa{box-shadow:none} .pessoas{gap:0} .pessoa .av{display:none} .selo{background:none!important;padding:0} .card .lin,.tc-lin{padding-left:0;padding-right:0}
