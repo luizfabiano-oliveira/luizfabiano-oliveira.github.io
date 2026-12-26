@@ -2878,7 +2878,7 @@ function arrumarTarefasB5(){
   // cada pessoa com a sua janela; evento bloqueia
   document.querySelectorAll("#tabTar select, #cardsTar select").forEach(sel=>{ const m=(sel.getAttribute("onchange")||"").match(/salvarTarefa\('([^']+)','([^']+)','([^']+)'/); if(!m) return; const l=m[2];
     [...sel.options].forEach(o=>{ const n=o.value; if(!n||!EQUIPE.some(p=>p.nome===n)) return; const st=situacaoPessoa(n,l,i,dia); if(st.txt==="folga") return;
-      o.text=n+" ("+st.txt+")"; if(st.bloq&&!o.selected) o.disabled=true; if(st.bloq&&o.selected){ sel.style.borderColor="var(--vermelho)"; } }); });
+      o.value=n; o.text=n+" ("+st.txt+")"; if(st.bloq&&!o.selected) o.disabled=true; if(st.bloq&&o.selected){ sel.style.borderColor="var(--vermelho)"; } }); });
   // aviso do dia + resumo justo
   const dt=document.getElementById("diasTar"); let bx=document.getElementById("tarDiaInfo");
   if(!bx&&dt){ dt.insertAdjacentHTML("afterend","<div id='tarDiaInfo'></div>"); bx=document.getElementById("tarDiaInfo"); }
