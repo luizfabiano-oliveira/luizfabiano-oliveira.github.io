@@ -3528,7 +3528,7 @@ function chipIntervalo(nome){ const a=intAberto(nome); if(a) return "<span class
 function baseTrabalho(nome,c){ const m=chegadasHoje.find(x=>x.nome===nome); if(m) return new Date(m.chegou_em); const p=c.h.split(":").map(Number), d=new Date(); d.setHours(p[0],p[1],0,0); return d; }
 const hhmm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 // só Hemilly, Rayssa, Luiz e Danilo, e só no dia em que está em PDV/Centrais (Deco 24/12); o banco confere a mesma regra
-function intervaloVale(nome,c){ return DIVISAO_NOMES.indexOf(nome)>=0&&/PDV/.test(String(c&&c.s||"")); }
+function intervaloVale(nome,c){ return DIVISAO_NOMES.indexOf(nome)>=0&&/^\s*$|PDV/.test(String(c&&c.s||"")); } // setor em branco conta como PDV/Centrais (Luiz 26/12)
 function desenharIntervalos(){
   const eu=meuNomeEscala(), c=minhaCelHoje(); let el=document.getElementById("intBox");
   const cb=document.getElementById("chegBox"); if(!cb) return; if(!el){ cb.insertAdjacentHTML("afterend","<div id='intBox'></div>"); el=document.getElementById("intBox"); }
