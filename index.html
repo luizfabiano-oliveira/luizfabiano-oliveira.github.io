@@ -640,7 +640,7 @@ function emPt(t){ return String(t||"").replace(/check list/gi,"Lista de conferê
 // Ficam no banco online (Supabase). O aparelho guarda uma cópia para abrir mais rápido e sem internet.
 // Cada célula: "" (sem definir) | "DSR" | "FERIADO" | {h:"08:00", s:"PDV/CENT"}
 let inicio = segunda(new Date());
-let editando = false;
+let editando = false, edCancel = 0; // edCancel: quantas edições já foram canceladas nesta visita
 const chave = d => "escalaAP3_"+iso(d);
 function vazia(){ const s={pessoas:{},fechado:Array(7).fill(""),eventos:"",obs:"Escala sujeita a alterações."}; EQUIPE.forEach(p=>s.pessoas[p.nome]=Array(7).fill("")); return s; }
 function carregar(d){
@@ -745,7 +745,7 @@ function desenhar(){
   const dm=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   const dmes=d=>String(d.getDate()).padStart(2,"0")+" "+d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","").toUpperCase()+".";
   document.getElementById("titSemana").textContent="Semana do dia "+dm(datas[0])+" a "+dm(datas[6]);
-  document.getElementById("avisoModo").textContent=editando?"Modo edição: escolha o horário de cada pessoa e o setor. Para Natal ou outro dia com o clube fechado, escreva o nome do feriado embaixo do dia. A equipe só vê quando você tocar em Concluir. Dias que já passaram ficam travados.":"";
+  document.getElementById("avisoModo").textContent=editando?"Escolha o horário e o setor de cada pessoa. Para clube fechado, escreva o nome do feriado no dia. Dias que já passaram ficam travados.":"";
   document.getElementById("btnEditar").textContent=editando?"Concluir":"Editar";
 
   // Tabela: dias nas linhas, nutricionistas nas colunas
@@ -940,7 +940,7 @@ function lerAssistente(){
   document.getElementById("assResp").innerHTML=(li.length?"<p>Entendi assim:</p><ul>"+li.join("")+"</ul>":"<p>Escreva alguma mudança acima.</p>")+(pendentes.length?"<button class='btn cheio' onclick='aplicarAssistente()'>Aplicar na escala</button>":"");
 }
 function aplicarAssistente(){ const n=pendentes.length; pendentes.forEach(aplicarMud); pendentes=[]; document.getElementById("assTexto").value="";
-  document.getElementById("assResp").innerHTML="<p class='ok'>Pronto! "+n+(n>1?" mudanças feitas":" mudança feita")+". Confira na tabela e toque em Concluir para publicar.</p>"; desenhar(); }
+  document.getElementById("assResp").innerHTML="<p class='ok'>Pronto! "+n+(n>1?" mudanças feitas":" mudança feita")+". Confira na tabela e toque em Concluir e publicar.</p>"; desenhar(); }
 const desenharBase=desenhar;
 desenhar=function(){ desenharBase(); const a=document.getElementById("assistente"); if(a) a.style.display=editando?"block":"none"; };
 
@@ -1279,9 +1279,9 @@ async function desfazerHistorico(id){
 }
 
 // ----- Etapa 4: ir para qualquer semana (passadas só leitura) -----
-function irParaData(v){ if(!v) return; if(editando){ document.getElementById("avisoModo").textContent="Toque em Concluir antes de trocar de semana."; return; } const p=v.split("-").map(Number); inicio=segunda(new Date(p[0],p[1]-1,p[2],12)); carregarTarefas().then(desenhar); }
+function irParaData(v){ if(!v) return; if(editando){ document.getElementById("avisoModo").textContent="Conclua ou cancele a edição antes de trocar de semana."; return; } const p=v.split("-").map(Number); inicio=segunda(new Date(p[0],p[1]-1,p[2],12)); carregarTarefas().then(desenhar); }
 const mudarSemanaBase=mudarSemana;
-mudarSemana=function(n){ if(editando&&semanaPassada(new Date(inicio.getTime()+n*864e5))){ document.getElementById("avisoModo").textContent="Semanas que já passaram não podem ser alteradas. Toque em Concluir para consultar."; return; } mudarSemanaBase(n); carregarTarefas().then(()=>{ if(aba==="tarefas") desenharTarefas(); }); };
+mudarSemana=function(n){ if(editando&&semanaPassada(new Date(inicio.getTime()+n*864e5))){ document.getElementById("avisoModo").textContent="Semanas que já passaram não podem ser alteradas. Conclua ou cancele a edição para consultar."; return; } mudarSemanaBase(n); carregarTarefas().then(()=>{ if(aba==="tarefas") desenharTarefas(); }); };
 
 // ----- Etapa 5: divisão de tarefas, Minhas tarefas e relatório semanal -----
 const LOCAIS=["TÊNIS","TOCTOC","PADARIA","DOCE","PARQUINHO","RESTÔ","SALGADO","CENTRAL","PRODUÇÃO","LARENA","EVENTO"];
@@ -2040,7 +2040,7 @@ const mudarSemanaAntesC7=mudarSemana;
 mudarSemana=function(n){ if(!dentroLimite(new Date(inicio.getTime()+n*864e5),true)) return; mudarSemanaAntesC7(n); };
 const irParaDataAntesC7=irParaData;
 irParaData=function(v){ if(!v) return; const p=v.split("-").map(Number); if(!dentroLimite(new Date(p[0],p[1]-1,p[2],12),true)){ const i=document.getElementById("irData"); if(i) i.value=""; return; } irParaDataAntesC7(v); };
-function voltarEstaSemana(){ if(editando){ mostrarToast("Toque em Concluir antes de trocar de semana."); return; } inicio=segunda(new Date()); carregarTarefas().then(desenhar); }
+function voltarEstaSemana(){ if(editando){ mostrarToast("Conclua ou cancele a edição antes de trocar de semana."); return; } inicio=segunda(new Date()); carregarTarefas().then(desenhar); }
 const dmC7=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
 function tituloComAno(){ const f=new Date(inicio); f.setDate(f.getDate()+6); const a1=inicio.getFullYear(), a2=f.getFullYear();
   return "Semana do dia "+dmC7(inicio)+(a1!==a2?"/"+a1:"")+" a "+dmC7(f)+"/"+a2; }
@@ -3127,7 +3127,7 @@ salvar=function(d,s){ if(editando&&papel==="editor"){ salvarAparelho(d,s); retur
 const alternarEdicaoAntesC1=alternarEdicao;
 function semanaDe(k){ const p=k.split("-").map(Number); return new Date(p[0],p[1]-1,p[2],12); }
 const baixarEscalasAntesC1=baixarEscalas;
-baixarEscalas=async function(){ const g=editando?Object.keys(fotos).map(k=>[k,localStorage.getItem(chave(semanaDe(k)))]):[]; await baixarEscalasAntesC1(); g.forEach(x=>{ if(x[1]!==null) localStorage.setItem(chave(semanaDe(x[0])),x[1]); }); };
+baixarEscalas=async function(){ const g=editando?Object.keys(fotos).map(k=>[k,localStorage.getItem(chave(semanaDe(k)))]):[]; const n=edCancel; await baixarEscalasAntesC1(); if(edCancel!==n) return; /* cancelou no meio: não devolve a edição descartada */ g.forEach(x=>{ if(x[1]!==null) localStorage.setItem(chave(semanaDe(x[0])),x[1]); }); };
 alternarEdicao=function(){
   if(!editando) return alternarEdicaoAntesC1();
   const av=document.getElementById("avisoModo");
@@ -3140,7 +3140,7 @@ alternarEdicao=function(){
     if((antes.eventos||"")!==(depois.eventos||"")||(antes.obs||"")!==(depois.obs||"")) lin.push("Eventos/observação alterados");
     L.push({semana:k,antes:antes,depois:depois,descricao:lin.join(NL)||"Alteração",por:meuEmail}); });
   const t=resumoMudancas();
-  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: continuar editando.")){ fotos=copia; return; }
+  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: voltar à edição, sem publicar.")){ fotos=copia; return; }
   editando=false;
   mud.forEach(k=>salvarOnline(semanaDe(k),carregar(semanaDe(k))));
   sb.from("historico").insert(L).then(r=>{ if(r.error){ porNaFila({t:"historico",linhas:L}); return; } carregarHistorico().then(desenharHistorico); }).catch(()=>porNaFila({t:"historico",linhas:L}));
@@ -3898,7 +3898,7 @@ alternarEdicao=async function(){
     if((antes.eventos||"")!==(depois.eventos||"")||(antes.obs||"")!==(depois.obs||"")) lin.push("Eventos/observação alterados");
     L.push({semana:k,antes:antes,depois:depois,descricao:lin.join(NL)||"Alteração",por:meuEmail}); });
   const t=resumoMudancas();
-  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: continuar editando.")){ fotos=copia; return; }
+  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: voltar à edição, sem publicar.")){ fotos=copia; return; }
   editando=false; desenhar(); av.textContent="Publicando… aguarde a confirmação do banco.";
   const res={}; for(const k of mud){ const s=carregar(semanaDe(k)), base=(k in baseEd)?baseEd[k]:(localStorage.getItem("escalaAP_upd_"+k)||"");
     if(navigator.onLine===false){ res[k]="rede"; } else res[k]=await subirSemana(k,s,base);
@@ -3917,7 +3917,7 @@ function limparRascunho(){ localStorage.removeItem("escalaAP_rascunho"); const b
 function lerRascunho(){ try{ const R=JSON.parse(localStorage.getItem("escalaAP_rascunho")||"null"); if(!R||R.por!==meuEmail) return null; const muda=Object.keys(R.semanas||{}).some(k=>JSON.stringify(R.semanas[k])!==JSON.stringify(R.fotos[k])); return muda?R:null; }catch(e){ return null; } }
 function continuarRascunho(){ const R=lerRascunho(); if(!R) return limparRascunho(); const ks=Object.keys(R.semanas).sort(); verAba("semana"); inicio=semanaDe(ks[0]);
   if(!editando) alternarEdicao_A2(); fotos=R.fotos; baseEd=R.base||{}; ks.forEach(k=>salvarAparelho(semanaDe(k),R.semanas[k])); guardarRascunho(); const b=document.getElementById("rascBanner"); if(b) b.remove(); desenhar();
-  document.getElementById("avisoModo").textContent="Edição retomada. Confira e toque em Concluir para publicar."; }
+  document.getElementById("avisoModo").textContent="Edição retomada. Confira e toque em Concluir e publicar."; }
 function descartarRascunho(){ if(!confirm("Descartar a edição que não foi concluída? Ela não foi publicada e vai se perder.")) return; const R=lerRascunho(); limparRascunho(); if(R) baixarEscalas().then(()=>desenhar()); }
 function bannerRascunho(){ if(papel!=="editor"||editando||!entrou) return; const R=lerRascunho(); const v=document.getElementById("vSemana"); if(!v) return; let b=document.getElementById("rascBanner");
   if(!R){ if(b) b.remove(); return; } if(b) return; const q=new Date(R.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Belem"});
@@ -3989,7 +3989,7 @@ const aplicarMud_L3=aplicarMud; aplicarMud=function(m){ if(!m.aus||!editando) re
   if(!trabalha(antes)){ mostrarToast(m.nome+" não tem turno nesse dia."); return; }
   const s0=segunda(m.d), k=iso(s0); if(!fotos[k]) fotos[k]=carregar(s0); const s=carregar(s0); s.pessoas[m.nome][idxDia(m.d)]="AUSENTE"; salvar(s0,s);
   ausPend=ausPend.filter(x=>!(x.nome===m.nome&&x.dia===di)); ausPend.push({nome:m.nome,dia:di,tipo:m.aus,antes:antes,por:meuEmail}); guardarAusPend();
-  mostrarToast(m.nome+": ausência anotada. Ela só vale quando você tocar em Concluir."); };
+  mostrarToast(m.nome+": ausência anotada. Ela só vale quando você tocar em Concluir e publicar."); };
 const alternarEdicao_L3=alternarEdicao; alternarEdicao=async function(){
   if(!editando||papel!=="editor") return alternarEdicao_L3.apply(this,arguments);
   const P=ausPend.filter(x=>x.por===meuEmail&&celDiaAU(x.nome,semanaDe(x.dia))==="AUSENTE");
@@ -4284,9 +4284,9 @@ desenharPrevia=function(){
     if(!semanaPassada(prox)) h+="<button class='btn cheio' onclick='usarPrevia()'>Usar esta prévia na semana de "+dm(prox)+"</button>"; }
   el.innerHTML=h; el.style.display="block"; };
 async function usarPrevia(){ if(!previaGerada||papel!=="editor") return; const g=previaGerada;
-  if(!confirm("Colocar esta prévia na semana de "+g.k.slice(8)+"/"+g.k.slice(5,7)+" para você conferir e editar?"+NL+NL+"Ninguém é avisado agora. Só vale depois que você tocar em Concluir.")) return;
+  if(!confirm("Colocar esta prévia na semana de "+g.k.slice(8)+"/"+g.k.slice(5,7)+" para você conferir e editar?"+NL+NL+"Ninguém é avisado agora. Só vale depois que você tocar em Concluir e publicar.")) return;
   inicio=new Date(g.k+"T12:00:00"); if(!editando) await alternarEdicao();
-  if(!fotos[g.k]) fotos[g.k]=carregar(inicio); salvar(inicio,JSON.parse(JSON.stringify(g.s))); desenhar(); mostrarToast("Prévia colocada. Confira, ajuste se precisar e toque em Concluir para publicar."); }
+  if(!fotos[g.k]) fotos[g.k]=carregar(inicio); salvar(inicio,JSON.parse(JSON.stringify(g.s))); desenhar(); mostrarToast("Prévia colocada. Confira, ajuste se precisar e toque em Concluir e publicar."); }
 (function(){ const st=document.createElement("style"); st.textContent=".pv-auto{font-size:13px;color:#4b5563;margin:0 0 10px}.pv-tar{margin-top:6px;padding:6px 8px;background:#f3f6fc;border-radius:8px;font-size:13px}.pv-tar small{display:block;color:#6b7280;font-size:13px}.pv-avisos{margin:12px 0;padding:10px;border:1px solid #f0c36d;background:#fff8e6;border-radius:10px;font-size:13px}.pv-avisos ul{margin:6px 0 0 18px;padding:0}"; document.head.appendChild(st); })();
 // ===== Painel ao vivo da equipe (Deco 24/12): só chefia, no topo do Hoje. Quem está em turno, chegada, intervalo, tarefas feitas e pendentes, fechamento. Atualiza a cada 1 min =====
 function desenharPainelVivo(){
@@ -4467,15 +4467,41 @@ function leQuadro(){ if(VISUAL!=="C") return; const cs=document.getElementById("
       +(s.fechado[i]?"<td colspan='"+EQUIPE.length+"'>Clube fechado: "+esc(s.fechado[i])+"</td>":EQUIPE.map(p=>{ const c=(s.pessoas[p.nome]||[])[i]; return "<td"+(p.nome===eu?" class='eu'":"")+">"+(comp&&c==="FERIADO"?"Folga":cel(c))+"</td>"; }).join(""))+"</tr>"; }).join("")+"</tbody></table><p>O número é a hora de entrada. Toque num dia para ver a saída, o intervalo e o setor.</p>"; }
 function leVerDia(){ const c=document.querySelector("#cards .dia-sel"); if(c&&c.offsetHeight) c.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 const irDia_LE=irDia; irDia=function(i){ if(editando) return irDia_LE.apply(this,arguments); leDia=i; leArrumarSemana(); };
-const desenhar_LE=desenhar; desenhar=function(){ const r=desenhar_LE.apply(this,arguments); try{ document.body.classList.toggle("editando",editando); clarearHorarios(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
-const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,arguments); try{ leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
+// Barra da edição: aparece em todas as abas enquanto a escala está sendo editada (só coordenação)
+let edPergunta=false;
+function edMudancas(){ return Object.keys(fotos).reduce((n,k)=>n+difSemana(fotos[k],carregar(semanaDe(k))).length,0); }
+function edBarra(){ let b=document.getElementById("edBarra"); const on=editando&&papel==="editor"&&entrou; document.body.classList.toggle("com-barra",on);
+  if(!on){ edPergunta=false; if(b) b.remove(); return; }
+  if(!b){ document.body.insertAdjacentHTML("beforeend","<div id='edBarra' class='so-tela' role='region' aria-label='Edição da escala'><div class='ed-in'><p role='status'></p><div class='ed-bts'><button class='btn linha' id='edNao'></button><button class='btn cheio' id='edSim'></button></div></div></div>"); b=document.getElementById("edBarra"); }
+  const n=edPergunta?edMudancas():0; if(!n) edPergunta=false;
+  const p=b.querySelector("p"), nao=document.getElementById("edNao"), sim=document.getElementById("edSim");
+  const t=edPergunta?"<b>Descartar "+(n===1?"1 mudança":n+" mudanças")+"?</b> A escala volta a ser a que a equipe vê.":aba==="tarefas"?"<b>Editando a escala.</b> As tarefas daqui valem na hora.":"<b>Editando</b> · a equipe ainda não vê";
+  if(p.dataset.t!==t){ p.dataset.t=t; p.innerHTML=t; }
+  b.classList.toggle("pergunta",edPergunta); nao.textContent=edPergunta?"Continuar editando":"Cancelar"; sim.textContent=edPergunta?"Descartar":"Concluir e publicar";
+  nao.onclick=edPergunta?()=>{ edPergunta=false; edBarra(); }:edCancelar; sim.onclick=edPergunta?edDescartar:edConcluir; }
+async function edConcluir(){ if(aba!=="semana") verAba("semana"); await alternarEdicao(); if(!editando){ edLimparAssistente(); window.scrollTo(0,0); } }
+function edCancelar(){ if(edMudancas()){ edPergunta=true; edBarra(); } else edDescartar(); }
+// a prévia e o Desfazer do assistente não podem sobrar fora da edição: ali eles publicariam na hora
+function edLimparAssistente(){ pendentes=[]; desfazerUltimo=null; const r=document.getElementById("assResp"), t=document.getElementById("assTexto"); if(r) r.innerHTML=""; if(t) t.value=""; }
+// Cancelar: devolve as semanas mexidas ao que eram e sai. Nada vai para o banco, então ninguém precisa dar ciente de novo
+function edDescartar(){ if(!editando) return; let noBanco=[]; try{ noBanco=JSON.parse(localStorage.getItem("escalaAP_semanasDB")||"[]"); }catch(e){}
+  const naFila=filaNet().filter(x=>x.t==="escala").map(x=>x.semana);
+  Object.keys(fotos).forEach(k=>{ if(noBanco.indexOf(k)<0&&naFila.indexOf(k)<0) localStorage.removeItem(chave(semanaDe(k))); /* semana que nunca foi publicada volta a não existir */ else salvarAparelho(semanaDe(k),fotos[k]); });
+  edCancel++; edPergunta=false; fotos={}; baseEd={}; ausPend=[]; guardarAusPend(); edLimparAssistente(); editando=false; limparRascunho(); desenhar();
+  const txt="Edição cancelada. A escala continua como estava."; if(aba==="semana"){ document.getElementById("avisoModo").textContent=txt; window.scrollTo(0,0); } else mostrarToast(txt);
+  const n=edCancel; baixarEscalas().then(()=>{ if(!editando&&n===edCancel){ desenhar(); if(aba==="semana") document.getElementById("avisoModo").textContent=txt; } }).catch(()=>{}); }
+const desenhar_LE=desenhar; desenhar=function(){ const r=desenhar_LE.apply(this,arguments); try{ document.body.classList.toggle("editando",editando); clarearHorarios(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); edBarra(); }catch(e){ console.error(e); } return r; };
+const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,arguments); try{ leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); edBarra(); }catch(e){ console.error(e); } return r; };
 (function(){ const st=document.createElement("style"); st.textContent=`
 @media screen{
   :root{--fundo:#fff;--linha:#e1e6ef;--sombra:none;--raio:10px;--azulc:#eef4fb;--vermelho:#c8101a}
   header{background:#fff;color:var(--texto);box-shadow:none;border-bottom:1px solid var(--linha)} header::after{display:none}
   .logo-ap{width:42px;height:42px;box-shadow:none} .topo .marca{font-size:15px;font-weight:700;line-height:1.2} .topo .marca small{color:var(--cinza);font-weight:400;margin-top:1px}
   .quem-sou{color:var(--texto)} .circ{width:44px;height:44px;background:#fff;border:1.5px solid #cfd7e6;color:var(--texto)} #btnSino{border-color:transparent} .circ .pt{border-color:#fff}
-  #btnEditar{background:var(--azul);color:#fff;border-radius:10px;min-height:44px} body.editor:not(.editando) #btnEditar{display:none}
+  body #btnEditar{display:none!important} /* editar fica na Semana; concluir e cancelar ficam na barra */
+  #edBarra{position:fixed;left:0;right:0;bottom:0;z-index:19;background:#fff;border-top:1px solid var(--linha);box-shadow:0 -8px 24px #00142e1f} .ed-in{max-width:1180px;margin:auto;padding:12px 20px 14px;box-sizing:border-box}
+  #edBarra p{margin:0 0 10px;font-size:15px;line-height:1.35;color:#5c4200;background:#fff7e3;border-radius:8px;padding:8px 12px} .ed-bts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px} .pergunta .ed-bts{grid-template-columns:1fr 1fr} .ed-bts .btn{min-height:50px;font-size:15.5px;padding:6px 10px;margin:0}
+  body.com-barra main{padding-bottom:250px} body.com-barra :is(#toast,#toastAcao){bottom:210px}
   .natal{background:#fff;color:var(--texto);border:0;border-left:4px solid #ff131d;border-radius:0;box-shadow:none;padding:4px 48px 4px 14px} .natal .fechar-natal{color:var(--cinza);background:none}
   .bloco,.card,.fech-form,.fech-item,.relat,.previa-dia,.lista-minha .item,.tar-card,.pessoa,.fech-status,.hf-box,.cfg-lista{box-shadow:none;border:0;border-top:1px solid var(--linha);border-radius:0;padding-left:0;padding-right:0;background:#fff}
   .bloco h3,.tm-box h3,.rel-box h3,.fech-form h3,.fech-st-t{color:var(--texto);font-size:18px}
@@ -4522,7 +4548,6 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   /* cabeçalho */
   .visual-c header{background:var(--marinho);color:#fff;border:0} .visual-c .logo-ap{width:40px;height:40px} .visual-c .topo .marca{font-size:15px;letter-spacing:.1px} .visual-c .topo .marca small{color:#b9cce6;font-size:13px} .visual-c .quem-sou{color:#fff}
   .visual-c .circ{background:none;color:#fff;border:1px solid #ffffff55;width:40px;height:40px;font-size:13px} .visual-c #btnSino{border-color:transparent} .visual-c #btnSino svg{width:23px;height:23px;stroke-width:1.6} .visual-c .circ .pt{border-color:var(--marinho)} .visual-c .circ::after{content:"";position:absolute;inset:-4px}
-  .visual-c #btnEditar{background:#fff;color:var(--marinho)}
   /* faixa azul de ponta a ponta */
   .visual-c main{padding-top:0}
   .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa,#vSemana>.semana,#vTarefas>.semana,main>section>h2:not(.tit-imp)){background:var(--marinho);color:#fff;box-shadow:0 0 0 100vmax var(--marinho);clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#cardTurno,#chegBox,#leFaixa,#vTarefas>.semana){margin-top:-1px}
@@ -4539,6 +4564,7 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .visual-c #avisoNatal{background:#fff;color:var(--texto);border:1px solid #ecd5d7;border-radius:14px;margin:20px 0 8px;padding:20px 46px 20px 98px;min-height:62px;box-shadow:0 6px 20px #7a0c141a;overflow:hidden;position:relative;text-align:left} .visual-c #avisoNatal b{display:block;color:#c0101b;font:800 21px/1.2 Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-.3px} .visual-c #avisoNatal span{display:block;font-size:15px;line-height:1.45;margin-top:5px;opacity:1;color:#3a475c;text-wrap:pretty}
   .le-selo{display:none} .visual-c .le-selo{display:block;position:absolute;left:0;top:0;width:80px;height:100%;background:#c0101b} .visual-c #avisoNatal .fechar-natal{color:#7b8698;background:none;top:2px;right:2px;display:flex;align-items:center;justify-content:center} .visual-c .fechar-natal svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .visual-c :is(.aviso-offline,.ciente,.nao-pub,.fech-hoje.falta,.faixa-previa,.a2-ban,.sugest,.pv-avisos){background:#fff7e3;color:#5c4200;border:0;border-radius:12px;padding:14px 16px;font-weight:400;font-size:15px;line-height:1.45;margin-top:14px} .visual-c .aviso-offline.conflito{background:#fdeff0;color:#8f1219} .visual-c .fech-hoje.ok,.visual-c .da-ok{background:#e9f6ee;color:#14532d;border:0;border-radius:12px}
+  .visual-c #avisoModo:not(:empty){margin-top:16px}
   /* lista do Hoje */
   .visual-c .atalhos{margin-top:4px} .visual-c .atalhos .le-lin{min-height:72px;padding:13px 0;gap:14px;justify-content:flex-start;transition:background-color .15s} .visual-c .atalhos .le-lin:first-child{border-top:0} .visual-c .le-lin:active{background:#f4f7fb} .visual-c .le-lin>span{flex:1} .visual-c .le-lin b{font-size:16.5px;letter-spacing:-.1px} .visual-c .le-lin small{font-size:14.5px;line-height:1.35}
   .visual-c .le-ic{color:var(--azul)!important;display:flex} .visual-c .le-ic svg{width:24px;height:24px;stroke-width:1.6} .visual-c .le-num{font:700 20px Raleway,sans-serif;font-feature-settings:"lnum";color:var(--tinta);white-space:nowrap} .visual-c .le-lin i{font-size:22px;color:#9aa6ba;margin-left:-4px}
@@ -4566,7 +4592,8 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .visual-c body.sem-login{background:var(--marinho)} .visual-c .login-caixa{border:0;border-radius:16px;padding:30px 24px;text-align:left;box-shadow:0 18px 50px #00142e59} .visual-c .login-caixa h2{color:var(--tinta);text-align:left;font-size:24px;letter-spacing:-.3px;margin-bottom:10px} .visual-c .login-caixa p{line-height:1.5;color:var(--cinza);font-size:14.5px} .visual-c .login-caixa input{border-color:#b9c7dd;min-height:50px} .visual-c .login-caixa .btn{min-height:50px} .visual-c .login-caixa .ou{line-height:1.45}
 }
 @media (prefers-reduced-motion:reduce){ .visual-c *{transition:none!important;scroll-behavior:auto!important} }
-@media screen and (min-width:761px){ .le-quadro{display:none!important} .visual-c .le-hora{font-size:50px} .visual-c .le-tri{max-width:420px} .visual-c .faixa{z-index:6} .visual-c #vHoje .acoes{max-width:420px} .visual-c :is(#vSemana,#vTarefas)>.semana{justify-content:center} .visual-c :is(.fech-foto label.btn,#btnFech){max-width:420px} }
+@media screen and (max-width:760px){ #edBarra{bottom:calc(66px + env(safe-area-inset-bottom))} }
+@media screen and (min-width:761px){ .ed-in{display:flex;align-items:center;justify-content:space-between;gap:20px} #edBarra p{margin:0} .ed-bts{flex:0 0 420px} .le-quadro{display:none!important} .visual-c .le-hora{font-size:50px} .visual-c .le-tri{max-width:420px} .visual-c .faixa{z-index:6} .visual-c #vHoje .acoes{max-width:420px} .visual-c :is(#vSemana,#vTarefas)>.semana{justify-content:center} .visual-c :is(.fech-foto label.btn,#btnFech){max-width:420px} }
 @media screen and (max-width:760px){ .visual-c body:not(.editando) .pular-dia{display:none} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} .visual-c .topo{padding:10px 20px}
   .visual-c .faixa .aba{position:relative} .visual-c .faixa .aba.ativa::before{content:"";position:absolute;top:-7px;left:50%;width:28px;margin-left:-14px;height:3px;border-radius:0 0 3px 3px;background:var(--azul)}
   .visual-c #diasTar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px} .visual-c #diasTar button{min-width:0;padding:6px 0;border:0;background:#f5f7fb;border-radius:8px;font:700 13px/1.25 Nunito,sans-serif;white-space:normal} .visual-c #diasTar button.ativo{background:var(--azul);color:#fff} }
