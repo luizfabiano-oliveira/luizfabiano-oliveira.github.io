@@ -593,7 +593,8 @@
    37. Bloco 7 (24/12): ajustes do teste final — contraste, letra mínima 13px, atalho do Assistente da escala
    38. Correção 2 (23/12 tarde): dia que já passou fica travado de verdade
    39. Correção 1 (23/12 tarde): durante a edição nada vai para o servidor; só no Concluir, se mudou de verdade
-   40. Layout Essencial (25/12): aparência e textos, sempre o último bloco
+   40. Layout Essencial (25/12): aparência e textos, sempre depois dos blocos acima
+   41. Reuniões (26/12): marcar, mudar, cancelar; avisos e lembretes saem do banco
 */
 // ===== Equipe e regras =====
 const EQUIPE = [
@@ -4760,6 +4761,61 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .visual-c .faixa .aba{position:relative} .visual-c .faixa .aba.ativa::before{content:"";position:absolute;top:-7px;left:50%;width:28px;margin-left:-14px;height:3px;border-radius:0 0 3px 3px;background:var(--azul)}
   .visual-c #diasTar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px} .visual-c #diasTar button{min-width:0;min-height:52px;padding:6px 0;border:0;background:#f5f7fb;border-radius:8px;font:700 13px/1.25 Nunito,sans-serif;white-space:normal} .visual-c #diasTar button.ativo{background:var(--azul);color:#fff} }
 @media screen and (max-width:350px){ .le-ler i{display:none} .visual-c .faixa .aba{font-size:11.5px;padding-left:0;padding-right:0} .visual-c .semana b{font-size:15px!important} .visual-c .le-quadro td{font-size:13px} }`; document.head.appendChild(st); })();
+// ===== Reuniões (26/12): a coordenação marca; todos com acesso recebem aviso ao marcar e lembrete antes da hora (o banco envia) =====
+let reuLista=[], reuEm=0;
+try{ reuLista=JSON.parse(localStorage.getItem("testeAP_reunioes")||"[]"); }catch(e){}
+const REU_LEMB=[["1440,60","1 dia antes e 1 hora antes"],["1440","1 dia antes"],["60","1 hora antes"],["30","30 minutos antes"]];
+function reuQuando(r){ const t=new Date(new Date(r.quando).getTime()-3*36e5).toISOString(); return {dia:t.slice(0,10),hora:t.slice(11,16)}; } // hora de Belém
+function reuFutura(r){ return new Date(r.quando)>new Date(); }
+function reuDiaTxt(k){ const n=Math.round((dDe(k)-dDe(hojeBelem()))/864e5), d=DIAS[idxDia(dDe(k))]; return (n===0?"Hoje":n===1?"Amanhã":d)+", "+dmBR(k); }
+function reuMarcadas(){ return reuLista.filter(r=>r.estado==="marcada"); }
+async function carregarReunioes(forcar){ if(!sb||!entrou||soSalvo||(!forcar&&Date.now()-reuEm<60000)) return; reuEm=Date.now();
+  try{ const r=await sb.from("reunioes").select("*").gte("quando",new Date(Date.now()-14*864e5).toISOString()).order("quando"); if(r.error) return;
+    reuLista=r.data||[]; localStorage.setItem("testeAP_reunioes",JSON.stringify(reuLista)); desenharReunioes(); reuNoSino(); }catch(e){} }
+function reuItens(L){ const ed=papel==="editor"&&!soSalvo; return "<ol class='le-ev'>"+L.map(r=>{ const q=reuQuando(r), d=dDe(q.dia), hj=q.dia===hojeBelem();
+  return "<li><time>"+(hj?"Hoje":DIAS[idxDia(d)].slice(0,3))+" <b>"+dmBR(q.dia)+"</b></time><span><b>"+hBR(min(q.hora))+" · "+esc(r.tema)+"</b>"+(r.local?"<small>"+esc(r.local)+"</small>":"")+"</span>"+(ed&&reuFutura(r)?"<button class='lnk reu-mud' aria-label='Mudar a reunião "+leEqAt(r.tema)+"' onclick='abrirReuniao("+r.id+")'>Mudar</button>":"")+"</li>"; }).join("")+"</ol>"; }
+function reuBloco(id,antes,h){ let b=document.getElementById(id); if(!h||!antes){ if(b) b.remove(); return; } if(!b){ b=document.createElement("div"); b.id=id; b.className="bloco so-tela"; } if(b.nextElementSibling!==antes) antes.before(b); if(b.dataset.h!==h){ b.dataset.h=h; b.innerHTML=h; } }
+function desenharReunioes(){ const M=reuMarcadas(), ed=papel==="editor"&&!soSalvo, at=document.getElementById("atalhosHoje"), prox=M.filter(reuFutura);
+  // Hoje, no alto: lembrete da próxima reunião, para todos, até a hora dela
+  const px=entrou&&prox[0], na=document.getElementById("avisoNatal"); let lb=document.getElementById("reuTopo"); if(!px||!na){ if(lb) lb.remove(); } else { if(!lb){ lb=document.createElement("button"); lb.id="reuTopo"; lb.className="so-tela"; lb.onclick=()=>{ const h=document.getElementById("reuHoje"); if(h) h.scrollIntoView({behavior:"smooth",block:"center"}); }; } if(na.nextElementSibling!==lb) na.after(lb);
+    const q=reuQuando(px), h="<span class='ic'>"+ICO.cal+"</span><span><small>Lembrete de reunião</small><b>"+reuDiaTxt(q.dia)+", às "+hBR(min(q.hora))+"</b><span>"+esc(px.tema)+(px.local?" · "+esc(px.local):"")+"</span></span>"; if(lb.dataset.h!==h){ lb.dataset.h=h; lb.innerHTML=h; } }
+  // Hoje: as próximas
+  reuBloco("reuHoje",at&&(at.nextElementSibling&&at.nextElementSibling.id==="reuHoje"?at.nextElementSibling.nextElementSibling:at.nextElementSibling),!entrou||!prox.length&&!ed?"":"<h3>Reuniões</h3>"+(prox.length?reuItens(prox):"<p class='reu-nd'>Nenhuma reunião marcada.</p>")+(ed?"<button class='btn linha reu-bt' onclick='abrirReuniao()'>Marcar reunião</button>":""));
+  // Semana e Minha: junto com os horários do dia
+  const k0=iso(inicio), f=new Date(inicio); f.setDate(f.getDate()+6); const S=M.filter(r=>{ const d=reuQuando(r).dia; return d>=k0&&d<=iso(f); });
+  reuBloco("reuSemana",document.getElementById("eventos"),S.length?"<h3>Reuniões da Semana</h3>"+reuItens(S):"");
+  document.querySelectorAll(".reu-dia").forEach(x=>x.remove());
+  S.forEach(r=>{ const q=reuQuando(r), i=idxDia(dDe(q.dia)); [document.querySelectorAll("#cards .card")[i],document.querySelectorAll("#listaMinha .item")[i]].forEach(x=>{ if(x) x.insertAdjacentHTML("beforeend","<div class='reu-dia'><b>Reunião às "+hBR(min(q.hora))+"</b> "+esc(r.tema)+(r.local?" · "+esc(r.local):"")+"</div>"); }); }); }
+function reuNoSino(){ const desde=new Date(Date.now()-14*864e5).toISOString(); sinoItens=sinoItens.filter(x=>!x.reu).concat(reuLista.filter(r=>r.criado_por!==meuEmail&&r.mudado_em>=desde).map(r=>{ const q=reuQuando(r);
+  return {reu:1,q:r.mudado_em,ic:ICO.cal,ir:"hoje",tx:"Reunião "+(r.estado==="cancelada"?"cancelada: ":r.mudado_em!==r.criado_em?"mudou: ":"marcada: ")+r.tema+", "+dmBR(q.dia)+" às "+hBR(min(q.hora))+(r.local?", "+r.local:"")+"."}; })).sort((a,b)=>a.q<b.q?1:-1); atualizarSinoNum(); }
+const carregarSino_RE=carregarSino; carregarSino=async function(f){ const r=await carregarSino_RE.apply(this,arguments); await carregarReunioes(f); reuNoSino(); return r; };
+function fecharReuniao(){ const m=document.getElementById("zapModal"); if(m) m.remove(); }
+function abrirReuniao(id){ if(papel!=="editor") return; const r=id?reuLista.find(x=>x.id===id):null, q=r?reuQuando(r):{dia:"",hora:""}, lb=r?(r.lembretes||[]).slice().sort((a,b)=>b-a).join(","):"1440,60"; fecharReuniao();
+  document.body.insertAdjacentHTML("beforeend","<div id='zapModal' class='zap-modal' role='dialog' aria-label='"+(r?"Mudar reunião":"Marcar reunião")+"'><div class='zm-caixa'><div class='zm-top'><b>"+(r?"Mudar Reunião":"Marcar Reunião")+"</b><button onclick='fecharReuniao()' aria-label='Fechar'>✕</button></div>"
+   +"<label class='zm-l'>Assunto<input id='reuTema' maxlength='60' placeholder='Ex.: Cardápio de janeiro' value='"+leEqAt(r?r.tema:"")+"'></label>"
+   +"<div class='reu-dh'><label class='zm-l'>Dia<input id='reuDia' type='date' min='"+hojeBelem()+"' value='"+q.dia+"'></label><label class='zm-l'>Hora<input id='reuHora' type='time' value='"+q.hora+"'></label></div>"
+   +"<label class='zm-l'>Local <small>(opcional)</small><input id='reuLocal' maxlength='40' placeholder='Ex.: Sala da nutrição' value='"+leEqAt(r&&r.local||"")+"'></label>"
+   +"<label class='zm-l'>Lembrete no celular<select id='reuLemb'>"+REU_LEMB.map(x=>"<option value='"+x[0]+"'"+(x[0]===lb?" selected":"")+">"+x[1]+"</option>").join("")+"</select></label>"
+   +"<div class='zm-dica'>"+(r?"Se o assunto, o dia, a hora ou o local mudar, todos recebem um aviso.":"Todos que têm acesso ao site recebem um aviso agora e o lembrete antes da hora. Chega em quem ligou os avisos no celular.")+"</div><p id='reuErro' class='reu-erro' role='alert'></p>"
+   +"<div class='zm-bt'><button class='btn linha' onclick='fecharReuniao()'>Voltar</button><button class='btn cheio' id='reuOk' onclick='salvarReuniao("+(r?r.id:"null")+")'>"+(r?"Salvar e avisar":"Marcar e avisar")+"</button></div>"
+   +(r?"<button class='lnk reu-can' onclick='cancelarReuniao("+r.id+")'>Cancelar esta reunião</button>":"")+"</div></div>"); }
+const REU_ERRO={sem_permissao:"Só a coordenação pode marcar reunião.",tema_errado:"Escreva o assunto (até 60 letras).",local_longo:"O local ficou grande demais (até 40 letras).",sem_hora:"Escolha o dia e a hora.",hora_passada:"Esse dia e hora já passaram.",muito_longe:"Escolha um dia dentro de 1 ano.",sem_lembrete:"Escolha quando o lembrete sai.",nao_achou:"Essa reunião não existe mais.",ja_passou:"Essa reunião já passou ou foi cancelada."};
+async function reuEnviar(nome,args,ok){ const e=document.getElementById("reuErro"), b=document.getElementById("reuOk"); if(e) e.textContent="";
+  if(!entrou||soSalvo||navigator.onLine===false){ if(e) e.textContent="Sem internet agora. Tente de novo quando tiver sinal."; return; }
+  if(b){ if(b.disabled) return; b.disabled=true; } let v=""; try{ const r=await sb.rpc(nome,args); v=r.error?"":String(r.data||""); }catch(x){}
+  if(v!=="ok"){ if(b) b.disabled=false; if(e) e.textContent=REU_ERRO[v]||"Não deu certo. Tente de novo."; return; }
+  fecharReuniao(); mostrarToast(ok); await carregarReunioes(true); }
+function salvarReuniao(id){ const v=x=>document.getElementById(x).value, e=document.getElementById("reuErro"), t=v("reuTema").trim(); if(t.length<2){ e.textContent=REU_ERRO.tema_errado; return; } if(!v("reuDia")||!v("reuHora")){ e.textContent=REU_ERRO.sem_hora; return; }
+  return reuEnviar("reuniao_salvar",{p_id:id,p_dia:v("reuDia"),p_hora:v("reuHora"),p_tema:t,p_local:v("reuLocal"),p_lembretes:v("reuLemb").split(",").map(Number)},id?"Reunião salva ✓":"Reunião marcada ✓ O aviso foi enviado."); }
+function cancelarReuniao(id){ const r=reuLista.find(x=>x.id===id); if(!r||!confirm("Cancelar a reunião \""+r.tema+"\"? Todos recebem um aviso.")) return; return reuEnviar("reuniao_cancelar",{p_id:id},"Reunião cancelada. O aviso foi enviado."); }
+AJUDA_B6.push(["Reuniões","a coordenação marca em Hoje, no botão Marcar reunião, com assunto, dia, hora e local. Todos que têm acesso ao site recebem um aviso ao marcar, mudar ou cancelar, e o lembrete antes da hora. A próxima reunião fica em destaque no alto de Hoje; todas aparecem em Hoje, em Semana e no dia certo de Minha Escala."]); LE_AJ[0][1].push("Reuniões");
+const desenhar_RE=desenhar; desenhar=function(){ const r=desenhar_RE.apply(this,arguments); try{ desenharReunioes(); carregarReunioes(); }catch(e){ console.error(e); } return r; };
+const verAba_RE=verAba; verAba=function(){ const r=verAba_RE.apply(this,arguments); try{ desenharReunioes(); }catch(e){ console.error(e); } return r; };
+(function(){ const st=document.createElement("style"); st.textContent=`
+#reuTopo{display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;margin:14px 0 4px;padding:14px 16px;min-height:44px;background:#e6eef8;color:var(--texto);border:0;border-left:5px solid #ff131d;border-radius:10px;font:400 15px/1.4 Nunito,sans-serif;text-align:left;cursor:pointer} #reuTopo .ic{color:var(--azul);display:flex;flex:none} #reuTopo .ic svg{width:28px;height:28px} #reuTopo>span:last-child{min-width:0;overflow-wrap:anywhere} #reuTopo :is(small,b,b+span){display:block} #reuTopo small{font-size:14px;font-weight:700;color:var(--azul)} #reuTopo b{font:800 19px/1.3 Raleway,sans-serif;font-feature-settings:"lnum"}
+.reu-nd{margin:0 0 4px;font-size:15px;color:var(--cinza)} .reu-bt{width:100%;max-width:420px;min-height:48px;margin-top:10px} :is(#reuHoje,#reuSemana) li>span{flex:1;min-width:0;overflow-wrap:anywhere} :is(#reuHoje,#reuSemana) li small{display:block} .reu-mud{min-height:44px;margin:-6px 0;flex:none}
+.reu-dh{display:grid;grid-template-columns:1.3fr 1fr;gap:10px} .reu-dh input{min-width:0;min-height:44px;-webkit-appearance:none;appearance:none;background:#fff} .reu-erro{color:#b01020;font-size:15px;font-weight:700;margin:8px 0 0} .reu-erro:empty{display:none} .reu-can{display:block;width:100%;min-height:44px;margin-top:6px;text-align:center;color:#b01020!important}
+.reu-dia{flex-basis:100%;grid-column:1/-1;font-size:15px;line-height:1.4;color:var(--texto);padding:10px 0 4px} .reu-dia b{color:var(--azul)} @media print{.reu-dia{display:none}}`; document.head.appendChild(st); })();
 // ===== Supervisor (papel "leitura"): só vê. O banco também recusa; aqui a tela não oferece o que ele não pode fazer. =====
 const soVe=()=>papel==="leitura";
 { const st=document.createElement("style"); st.textContent=`
