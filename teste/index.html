@@ -463,8 +463,8 @@
   <div class="aviso-modo" id="avisoModo"></div>
   <button class="btn linha so-tela" id="btnDesfazerEd" style="display:none;margin:6px 0" onclick="desfazerEdicao()">Desfazer minhas mudanças desta edição</button>
   <div class="assistente" id="assistente" style="display:none">
-    <b>Assistente da escala</b>
-    <small>Escreva as mudanças do jeito que você fala, uma por linha. Exemplos: "Hugo folga terça" · "Bia entra 10h quarta no Majestic" · "troca a folga do LU de segunda para quarta". Os dias da semana valem para a semana que está aparecendo.</small>
+    <b>Editar por texto</b>
+    <small>Uma mudança por linha. Exemplos: "Hugo folga terça", "Bia entra 10h quarta no Majestic", "troca a folga do LU de segunda para quarta".</small>
     <textarea id="assTexto" rows="3" placeholder="Ex.: Davi folga sábado"></textarea>
     <button class="btn cheio" onclick="lerAssistente()">Entender</button>
     <div id="assResp"></div>
@@ -629,16 +629,18 @@ const tipo = h => { const x=HORARIOS.find(x=>x.v===h); if(x) return x.t; return 
 // c = {h:"15:00", s:"setor", iv:"19:00" (início do intervalo, opcional), sai:"00:06" (saída, opcional), x:"REVEILLON (18H)" (texto especial, opcional)}
 const saidaPadrao = h => BATIDAS[h]?BATIDAS[h][1]:hm2(min(h)+JORNADA);
 const saidaRel = c => { const e=min(c.h); let s=min(c.sai||saidaPadrao(c.h)); if(s<=e) s+=1440; return s; };
-const linhaHorario = c => { if(c.x) return c.x; if(c.semIv) return hm(min(c.h))+" – "+hm2(saidaRel(c)); const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS))); return hm(e)+" – "+hm(iv)+"/"+hm(iv+60)+" – "+hm2(saidaRel(c)); };
+const linhaHorario = c => { if(c.x) return c.x; if(c.semIv) return hBR(min(c.h))+"–"+hBR(saidaRel(c)); const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS))); return hBR(e)+"–"+hBR(iv)+" · "+hBR(iv+60)+"–"+hBR(saidaRel(c)); }; // 9h–12h · 13h–18h24
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function segunda(d){ d=new Date(d); d.setHours(12,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
 const esc = s => String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// o banco guarda CHECK LIST e CHECK BAR; na tela aparece em português
+function emPt(t){ return String(t||"").replace(/check list/gi,"Lista de conferência").replace(/check bar/gi,"Conferência do bar"); }
 
 // ===== Dados =====
 // Ficam no banco online (Supabase). O aparelho guarda uma cópia para abrir mais rápido e sem internet.
 // Cada célula: "" (sem definir) | "DSR" | "FERIADO" | {h:"08:00", s:"PDV/CENT"}
 let inicio = segunda(new Date());
-let editando = false;
+let editando = false, edCancel = 0; // edCancel: quantas edições já foram canceladas nesta visita
 const chave = d => "testeAP3_"+iso(d);
 function vazia(){ const s={pessoas:{},fechado:Array(7).fill(""),eventos:"",obs:"Escala sujeita a alterações."}; EQUIPE.forEach(p=>s.pessoas[p.nome]=Array(7).fill("")); return s; }
 function carregar(d){
@@ -743,7 +745,7 @@ function desenhar(){
   const dm=d=>d.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
   const dmes=d=>String(d.getDate()).padStart(2,"0")+" "+d.toLocaleDateString("pt-BR",{month:"short"}).replace(".","").toUpperCase()+".";
   document.getElementById("titSemana").textContent="Semana do dia "+dm(datas[0])+" a "+dm(datas[6]);
-  document.getElementById("avisoModo").textContent=editando?"Modo edição: escolha o horário de cada pessoa e o setor. Para Natal ou outro dia com o clube fechado, escreva o nome do feriado embaixo do dia. A equipe só vê quando você tocar em Concluir. Dias que já passaram ficam travados.":"";
+  document.getElementById("avisoModo").textContent=editando?"Escolha o horário e o setor de cada pessoa. Para clube fechado, escreva o nome do feriado no dia. Dias que já passaram ficam travados.":"";
   document.getElementById("btnEditar").textContent=editando?"Concluir":"Editar";
 
   // Tabela: dias nas linhas, nutricionistas nas colunas
@@ -938,7 +940,7 @@ function lerAssistente(){
   document.getElementById("assResp").innerHTML=(li.length?"<p>Entendi assim:</p><ul>"+li.join("")+"</ul>":"<p>Escreva alguma mudança acima.</p>")+(pendentes.length?"<button class='btn cheio' onclick='aplicarAssistente()'>Aplicar na escala</button>":"");
 }
 function aplicarAssistente(){ const n=pendentes.length; pendentes.forEach(aplicarMud); pendentes=[]; document.getElementById("assTexto").value="";
-  document.getElementById("assResp").innerHTML="<p class='ok'>Pronto! "+n+(n>1?" mudanças feitas":" mudança feita")+". Confira na tabela e toque em Concluir para publicar.</p>"; desenhar(); }
+  document.getElementById("assResp").innerHTML="<p class='ok'>Pronto! "+n+(n>1?" mudanças feitas":" mudança feita")+". Confira na tabela e toque em Concluir e publicar.</p>"; desenhar(); }
 const desenharBase=desenhar;
 desenhar=function(){ desenharBase(); const a=document.getElementById("assistente"); if(a) a.style.display=editando?"block":"none"; };
 
@@ -1264,7 +1266,7 @@ function desenharHistorico(){
   const k=iso(inicio), l=historicoSemana.filter(x=>x.semana===k).slice(0,10);
   if(!l.length){ el.innerHTML="<h3>Histórico de Mudanças</h3><div style='color:var(--cinza)'>Nenhuma mudança registrada nesta semana.</div>"; return; }
   el.innerHTML="<h3>Histórico de Mudanças</h3><ul class='hist'>"+l.map(x=>{ const q=new Date(x.quando).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-    return "<li><small>"+q+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(x.descricao||"").split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
+    return "<li><small>"+q+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(emPt(x.descricao)).split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
 }
 const nomesPorEmail={};
 function nomeDe(email){ if(email===meuEmail) return meuNome||email; return nomesPorEmail[(email||"").toLowerCase()]||email||""; }
@@ -1277,9 +1279,9 @@ async function desfazerHistorico(id){
 }
 
 // ----- Etapa 4: ir para qualquer semana (passadas só leitura) -----
-function irParaData(v){ if(!v) return; if(editando){ document.getElementById("avisoModo").textContent="Toque em Concluir antes de trocar de semana."; return; } const p=v.split("-").map(Number); inicio=segunda(new Date(p[0],p[1]-1,p[2],12)); carregarTarefas().then(desenhar); }
+function irParaData(v){ if(!v) return; if(editando){ document.getElementById("avisoModo").textContent="Conclua ou cancele a edição antes de trocar de semana."; return; } const p=v.split("-").map(Number); inicio=segunda(new Date(p[0],p[1]-1,p[2],12)); carregarTarefas().then(desenhar); }
 const mudarSemanaBase=mudarSemana;
-mudarSemana=function(n){ if(editando&&semanaPassada(new Date(inicio.getTime()+n*864e5))){ document.getElementById("avisoModo").textContent="Semanas que já passaram não podem ser alteradas. Toque em Concluir para consultar."; return; } mudarSemanaBase(n); carregarTarefas().then(()=>{ if(aba==="tarefas") desenharTarefas(); }); };
+mudarSemana=function(n){ if(editando&&semanaPassada(new Date(inicio.getTime()+n*864e5))){ document.getElementById("avisoModo").textContent="Semanas que já passaram não podem ser alteradas. Conclua ou cancele a edição para consultar."; return; } mudarSemanaBase(n); carregarTarefas().then(()=>{ if(aba==="tarefas") desenharTarefas(); }); };
 
 // ----- Etapa 5: divisão de tarefas, Minhas tarefas e relatório semanal -----
 const LOCAIS=["TÊNIS","TOCTOC","PADARIA","DOCE","PARQUINHO","RESTÔ","SALGADO","CENTRAL","PRODUÇÃO","LARENA","EVENTO"];
@@ -1305,7 +1307,7 @@ function desenharTarefas(){
   if(diaTar===null||diaTar>6) diaTar=iso(segunda(new Date()))===iso(inicio)?idxDia(new Date()):0;
   document.getElementById("diasTar").innerHTML=DIAS.map((d,i)=>{ const dt=new Date(inicio); dt.setDate(dt.getDate()+i); return "<button class='"+(i===diaTar?"ativo":"")+"' onclick='diaTar="+i+";desenharTarefas();desenharCardsTarefas()'>"+SIG[i]+" "+dt.getDate()+"</button>"; }).join("");
   const dt=new Date(inicio); dt.setDate(dt.getDate()+diaTar); const dia=iso(dt), quem=localStorage.getItem("testeAP_quem")||"", ro=semanaPassada(inicio)||dia<iso(new Date());
-  let h="<tr><th>Local</th>"+COLUNAS.map(c=>"<th>"+c+"</th>").join("")+"</tr>";
+  let h="<tr><th>Local</th>"+COLUNAS.map(c=>"<th>"+(NOME_COL[c]||c)+"</th>").join("")+"</tr>";
   LOCAIS.forEach(l=>{ h+="<tr><td class='l'>"+l+"</td>"+COLUNAS.map(c=>{ const k=dia+"|"+l+"|"+c, val=tarefasSemana[k]||"";
     if(ro) return "<td"+(val&&val===quem?" class='minha'":"")+">"+esc(val)+"</td>";
     return "<td"+(val&&val===quem?" class='minha'":"")+"><select onchange=\"salvarTarefa('"+dia+"','"+l+"','"+c+"',this.value)\"><option value=''></option>"+EQUIPE.map(p=>"<option"+(p.nome===val?" selected":"")+">"+p.nome+"</option>").join("")+"</select></td>"; }).join("")+"</tr>"; });
@@ -1573,7 +1575,7 @@ desenhar=function(){ desenharAntesVisual(); arrumarVisual(); };
 
 
 // ===== Etapa 2 do visual: Tarefas em cartões (celular) e Semana com hoje em destaque =====
-const NOME_COL={"CHECK LIST":"Check List","1ª TEMP":"1ª Temperatura","2ª TEMP":"2ª Temperatura","AMOSTRA":"Amostra","CHECK BAR":"Check Bar"};
+const NOME_COL={"CHECK LIST":"Lista de conferência","1ª TEMP":"1ª Temperatura","2ª TEMP":"2ª Temperatura","AMOSTRA":"Amostra","CHECK BAR":"Conferência do bar"};
 const nomeLocal=l=>l==="TOCTOC"?"TocToc":l.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
 let verPassados=false;
 function desenharCardsTarefas(){
@@ -1746,7 +1748,7 @@ desenharHistorico=function(){
   if(!L.length){ el.innerHTML=tit+"<div style='color:var(--cinza)'>Nada registrado nesta semana. Use as setas acima para ver outras semanas.</div>"; return; }
   el.innerHTML=tit+"<ul class='hist'>"+L.slice(0,20).map(y=>{
     if(y.c) return "<li><small>"+quandoBR(y.q)+" · "+esc(nomeDe(y.c.email))+"</small><br>✓ Deu ciente da escala</li>";
-    const x=y.h; return "<li><small>"+quandoBR(x.quando)+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(x.descricao||"").split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
+    const x=y.h; return "<li><small>"+quandoBR(x.quando)+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(emPt(x.descricao)).split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
 };
 const desenharAntesB2=desenhar;
 desenhar=function(){
@@ -2038,7 +2040,7 @@ const mudarSemanaAntesC7=mudarSemana;
 mudarSemana=function(n){ if(!dentroLimite(new Date(inicio.getTime()+n*864e5),true)) return; mudarSemanaAntesC7(n); };
 const irParaDataAntesC7=irParaData;
 irParaData=function(v){ if(!v) return; const p=v.split("-").map(Number); if(!dentroLimite(new Date(p[0],p[1]-1,p[2],12),true)){ const i=document.getElementById("irData"); if(i) i.value=""; return; } irParaDataAntesC7(v); };
-function voltarEstaSemana(){ if(editando){ mostrarToast("Toque em Concluir antes de trocar de semana."); return; } inicio=segunda(new Date()); carregarTarefas().then(desenhar); }
+function voltarEstaSemana(){ if(editando){ mostrarToast("Conclua ou cancele a edição antes de trocar de semana."); return; } inicio=segunda(new Date()); carregarTarefas().then(desenhar); }
 const dmC7=d=>String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");
 function tituloComAno(){ const f=new Date(inicio); f.setDate(f.getDate()+6); const a1=inicio.getFullYear(), a2=f.getFullYear();
   return "Semana do dia "+dmC7(inicio)+(a1!==a2?"/"+a1:"")+" a "+dmC7(f)+"/"+a2; }
@@ -2066,7 +2068,7 @@ async function carregarSino(forcar){
     if(!r.error) r.data.forEach(x=>{ const t=(x.depois&&x.depois.tipo)||""; if(x.por===meuEmail) return;
       if(t==="tarefas") L.push({q:x.quando,ic:ICO.ok,tx:"A divisão de tarefas de "+dmSemana(x.semana)+" foi liberada.",ir:"tarefas",sem:x.semana});
       else if(t==="senha_liberada"||t==="equipe"){ if(papel==="editor") L.push({q:x.quando,ic:ICO.pes,tx:(x.descricao||"").split(NL)[0],ir:"config"}); }
-      else if(t!=="exportacao"&&t!=="relatorio") L.push({q:x.quando,ic:ICO.cal,tx:"A escala de "+dmSemana(x.semana)+" mudou: "+(x.descricao||"").split(NL).slice(0,2).join(" / "),ir:"semana",sem:x.semana}); });
+      else if(t!=="exportacao"&&t!=="relatorio") L.push({q:x.quando,ic:ICO.cal,tx:"A escala de "+dmSemana(x.semana)+" mudou: "+emPt(x.descricao).split(NL).slice(0,2).join(" / "),ir:"semana",sem:x.semana}); });
   }catch(e){}
   try{ const r=await sb.from("fechamentos").select("data,email,nome,registrado_em").gte("registrado_em",desde).order("registrado_em",{ascending:false}).limit(20);
     if(!r.error) r.data.filter(f=>f.email!==meuEmail).forEach(f=>L.push({q:f.registrado_em,ic:ICO.cad,tx:"Fechamento de "+nomeFech(f)+" · "+dataBR(f.data)+" às "+horaBelem(f.registrado_em),ir:"fechamento"}));
@@ -2176,9 +2178,9 @@ function desenharEquipeCorpo(){
   const ativos=EQUIPE_TODOS.filter(p=>p.ativo), sairam=EQUIPE_TODOS.filter(p=>!p.ativo);
   const eu=(meuEmail||"").toLowerCase();
   const nomeEsc=n=>esc(n).replace(/'/g,"&#39;");
-  let h="<div class='eq-sec'><b>Na escala ("+ativos.length+")</b>"+ativos.map(p=>{ const em=emailsDe(p.nome); return "<div class='eq-lin'><span>"+esc(p.nome)+(p.matricula?" <small>Mat. "+esc(p.matricula)+"</small>":"")+"<small>"+(em.length?em.length+" acesso(s) ao site":"sem acesso ao site ainda")+"</small></span><button class='btn linha mini' onclick=\"desativarPessoa('"+nomeEsc(p.nome)+"','')\">Desativar</button></div>"; }).join("")+"</div>";
+  let h="<div class='eq-sec'><b>Na escala ("+ativos.length+")</b>"+ativos.map(p=>{ const em=emailsDe(p.nome); return "<div class='eq-lin'><span>"+esc(p.nome)+(p.matricula?" <small>Mat. "+esc(p.matricula)+"</small>":"")+"<small>"+(em.length?em.length+" acesso(s) ao site":"sem acesso ao site ainda")+"</small></span>"+leEqMais(p.nome,"")+"</div>"; }).join("")+"</div>";
   const soAcesso=acessosLista.filter(a=>!daEquipeNome(a.nome));
-  h+="<div class='eq-sec'><b>Chefia e suporte (acesso sem estar na escala)</b>"+(soAcesso.length?soAcesso.map(a=>"<div class='eq-lin'><span>"+esc(a.nome)+"<small>"+(a.gestor?"Gestão (cuida da equipe)":a.papel==="editor"?"Chefia (edita a escala)":a.papel==="leitura"?"Supervisor (só vê)":"Nutricionista")+(a.email.toLowerCase()===eu?" · você":"")+"</small></span>"+(a.email.toLowerCase()===eu?"":"<button class='btn linha mini' onclick=\"desativarPessoa('','"+esc(a.email)+"')\">Desativar</button>")+"</div>").join(""):"<div class='eq-vazio'>Ninguém.</div>")+"</div>";
+  h+="<div class='eq-sec'><b>Chefia e suporte (acesso sem estar na escala)</b>"+(soAcesso.length?soAcesso.map(a=>"<div class='eq-lin'><span>"+esc(a.nome)+"<small>"+(a.gestor?"Gestão (cuida da equipe)":a.papel==="editor"?"Chefia (edita a escala)":a.papel==="leitura"?"Supervisor (só vê)":"Nutricionista")+(a.email.toLowerCase()===eu?" · você":"")+"</small></span>"+leEqMais("",a.email)+"</div>").join(""):"<div class='eq-vazio'>Ninguém.</div>")+"</div>";
   if(sairam.length) h+="<div class='eq-sec'><b>Saíram</b>"+sairam.map(p=>"<div class='eq-lin saiu'><span>"+esc(p.nome)+"<small>desde "+(p.desativado_em?new Date(p.desativado_em).toLocaleDateString("pt-BR"):"")+" · continua nas escalas antigas</small></span><button class='btn linha mini' onclick=\"document.getElementById('eqNome').value='"+nomeEsc(p.nome)+"';document.getElementById('eqNome').focus()\">Trazer de volta</button></div>").join("")+"</div>";
   h+="<div class='eq-sec eq-form'><b>Adicionar pessoa</b>"
    +"<label>Nome<input id='eqNome' placeholder='ex.: Maria' autocomplete='off'></label>"
@@ -2203,9 +2205,9 @@ async function adicionarPessoa(){
   await carregarEquipe(); ajustarEquipe(); carregarHistorico().then(desenharHistorico); desenhar(); desenharEquipeCorpo();
   const m2=document.getElementById("eqMsg"); if(m2){ m2.style.color="var(--verde,#1f9d55)"; m2.textContent="✓ "+n+" adicionado(a)."+(e?" Para o primeiro acesso, use \"Liberar nova senha\" e passe o código a ela.":""); }
 }
-async function desativarPessoa(nome,email){
+async function desativarPessoa(nome,email,confirmado){
   const emails=email?[email]:emailsDe(nome), quem=nome||nomesPorEmail[email]||email;
-  if(!confirm("Desativar "+quem+"?"+NL+NL+"• Perde o acesso ao site"+(emails.length>1?" ("+emails.length+" e-mails)":"")+" e para de receber avisos."+NL+(nome?"• Sai da escala a partir desta semana. As escalas antigas continuam mostrando o nome."+NL:"")+"• Fica registrado no Histórico.")) return;
+  if(!confirmado&&!confirm("Desativar "+quem+"?"+NL+NL+"• Perde o acesso ao site"+(emails.length>1?" ("+emails.length+" e-mails)":"")+" e para de receber avisos."+NL+(nome?"• Sai da escala a partir desta semana. As escalas antigas continuam mostrando o nome."+NL:"")+"• Fica registrado no Histórico.")) return;
   let res="ok";
   if(!emails.length){ const r=await sb.rpc("equipe_desativar",{p_nome:nome,p_email:null}); res=r.error?"erro":r.data; }
   for(let k=0;k<emails.length&&res==="ok";k++){ const r=await sb.rpc("equipe_desativar",{p_nome:k===0?(nome||null):null,p_email:emails[k]}); res=r.error?"erro":r.data; }
@@ -2235,7 +2237,7 @@ function montarZip(arqs){ // arqs: [{nome, dados(Uint8Array)}] -> Blob (sem comp
   return new Blob(partes.concat(centro,[f.buffer]),{type:"application/zip"});
 }
 async function lerTudo(tab,cols,ord){ let out=[]; for(let i=0;i<50;i++){ let q=sb.from(tab).select(cols); if(ord) q=q.order(ord); const r=await q.range(i*1000,i*1000+999); if(r.error) return {erro:r.error.message,dados:out}; out=out.concat(r.data||[]); if(!r.data||r.data.length<1000) break; } return {dados:out}; }
-function souAdministrador(){ return souGestor&&meuNome==="Administrador"; }
+function souAdministrador(){ return souGestor; } // vale pela permissão, não pelo nome (26/12: a conta do Administrador passou a se chamar Hugo)
 const csvCel=v=>{ v=v==null?"":String(v); return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
 function csv(cab,linhas){ return "\ufeff"+[cab].concat(linhas).map(l=>l.map(csvCel).join(";")).join("\r\n"); } // ; e BOM: abre certo no Excel em português
 const dataHoraBR=q=>q?new Date(q).toLocaleString("pt-BR",{timeZone:"America/Belem",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
@@ -3125,7 +3127,7 @@ salvar=function(d,s){ if(editando&&papel==="editor"){ salvarAparelho(d,s); retur
 const alternarEdicaoAntesC1=alternarEdicao;
 function semanaDe(k){ const p=k.split("-").map(Number); return new Date(p[0],p[1]-1,p[2],12); }
 const baixarEscalasAntesC1=baixarEscalas;
-baixarEscalas=async function(){ const g=editando?Object.keys(fotos).map(k=>[k,localStorage.getItem(chave(semanaDe(k)))]):[]; await baixarEscalasAntesC1(); g.forEach(x=>{ if(x[1]!==null) localStorage.setItem(chave(semanaDe(x[0])),x[1]); }); };
+baixarEscalas=async function(){ const g=editando?Object.keys(fotos).map(k=>[k,localStorage.getItem(chave(semanaDe(k)))]):[]; const n=edCancel; await baixarEscalasAntesC1(); if(edCancel!==n) return; /* cancelou no meio: não devolve a edição descartada */ g.forEach(x=>{ if(x[1]!==null) localStorage.setItem(chave(semanaDe(x[0])),x[1]); }); };
 alternarEdicao=function(){
   if(!editando) return alternarEdicaoAntesC1();
   const av=document.getElementById("avisoModo");
@@ -3138,7 +3140,7 @@ alternarEdicao=function(){
     if((antes.eventos||"")!==(depois.eventos||"")||(antes.obs||"")!==(depois.obs||"")) lin.push("Eventos/observação alterados");
     L.push({semana:k,antes:antes,depois:depois,descricao:lin.join(NL)||"Alteração",por:meuEmail}); });
   const t=resumoMudancas();
-  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: continuar editando.")){ fotos=copia; return; }
+  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: voltar à edição, sem publicar.")){ fotos=copia; return; }
   editando=false;
   mud.forEach(k=>salvarOnline(semanaDe(k),carregar(semanaDe(k))));
   sb.from("historico").insert(L).then(r=>{ if(r.error){ porNaFila({t:"historico",linhas:L}); return; } carregarHistorico().then(desenharHistorico); }).catch(()=>porNaFila({t:"historico",linhas:L}));
@@ -3435,7 +3437,7 @@ const MT_IC={
  clo:'<path d="M3 18h18"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 9V7"/>'};
 function icArea(l){ const m={"PADARIA":"pao","DOCE":"doce","SALGADO":"salg","TÊNIS":"bola","TOCTOC":"copo","PARQUINHO":"parq","RESTÔ":"talh","CENTRAL":"pred","PRODUÇÃO":"pan","LARENA":"copo","EVENTO":"estr","DIRETORIA":"pred","SUSHI":"talh","HAPPY CENTRAL":"copo","FEIJOADA":"pan"}; const k=m[l]||(l.indexOf("BUFFET")===0?"clo":"estr");
   return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+MT_IC[k]+'</svg>'; }
-const COL_CURTA={"CHECK LIST":"Check List","1ª TEMP":"1ª Temp","2ª TEMP":"2ª Temp","AMOSTRA":"Amostra","CHECK BAR":"Check Bar"};
+const COL_CURTA={"CHECK LIST":"Lista de conferência","1ª TEMP":"1ª Temp","2ª TEMP":"2ª Temp","AMOSTRA":"Amostra","CHECK BAR":"Conferência do bar"};
 let mtDia=null, mtAtual="";
 const horaDe=em=>{ try{ return new Date(em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } };
 const minhaChave=(v,quem)=>v===quem||respDe(v)===quem;
@@ -3474,7 +3476,7 @@ function desenharPlanilha(){
           const k=mtDia+"|"+l+"|"+c; if(ks.indexOf(k)<0) return "<td class='vz'>·</td>";
           const fd=tarefasFeito[k], pode=podeMarcar(k), est=respDe(tarefasSemana[k])?"<i class='mt-est'>Estag.</i>":"";
           return "<td>"+(pode?"<button class='mt-ok"+(fd?" on":"")+"' data-k=\""+esc(k)+"\" aria-label='"+esc(nomeLocal(l)+" "+COL_CURTA[c])+(fd?" feita":" marcar")+"'>"+(fd?"✓":"")+"</button>":"<span class='mt-ok trav"+(fd?" on":"")+"'>"+(fd?"✓":"")+"</span>")+(fd?"<small>"+horaDe(fd.em)+"</small>":"")+est+"</td>"; }).join("")+"</tr>"; }).join("")+"</tbody></table>";
-      if(mtDia>hj) h+="<div class='mt-dica'>"+(papel==="editor"&&mtDia===TESTE_FUTURO?"Teste: a coordenação pode marcar o ✓ deste sábado antes do dia. Depois do teste, desmarque.":"Dia futuro: o ✓ libera no próprio dia.")+"</div>";
+      if(mtDia>hj) h+="<div class='mt-dica'>"+"Dia futuro: o ✓ libera no próprio dia."+"</div>";
     }
   }
   // equipe ao vivo
@@ -3526,7 +3528,7 @@ function chipIntervalo(nome){ const a=intAberto(nome); if(a) return "<span class
 function baseTrabalho(nome,c){ const m=chegadasHoje.find(x=>x.nome===nome); if(m) return new Date(m.chegou_em); const p=c.h.split(":").map(Number), d=new Date(); d.setHours(p[0],p[1],0,0); return d; }
 const hhmm=d=>String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
 // só Ana, Bia, Hugo e Davi, e só no dia em que está em PDV/Centrais (Deco 24/12); o banco confere a mesma regra
-function intervaloVale(nome,c){ return DIVISAO_NOMES.indexOf(nome)>=0&&/PDV/.test(String(c&&c.s||"")); }
+function intervaloVale(nome,c){ return DIVISAO_NOMES.indexOf(nome)>=0&&/^\s*$|PDV/.test(String(c&&c.s||"")); } // setor em branco conta como PDV/Centrais (Hugo 26/12)
 function desenharIntervalos(){
   const eu=meuNomeEscala(), c=minhaCelHoje(); let el=document.getElementById("intBox");
   const cb=document.getElementById("chegBox"); if(!cb) return; if(!el){ cb.insertAdjacentHTML("afterend","<div id='intBox'></div>"); el=document.getElementById("intBox"); }
@@ -3669,10 +3671,7 @@ window.addEventListener("resize",()=>{ try{ empilharPlanilha(); }catch(e){} });
 const APOIO_SO_NOME=["Célia","Gislaine","Marta","Paula"];
 function ehApoio(v){ return APOIO_SO_NOME.indexOf(v)>=0; }
 function chegouHoje(nome){ if(!nome) return false; if((chegadasHoje||[]).some(x=>x.nome===nome)) return true; try{ const l=JSON.parse(localStorage.getItem("testeAP_chegLocal")||"null"); return !!l&&l.dia===hojeIso()&&l.nome===nome; }catch(e){ return false; } }
-// EXCEÇÃO SÓ PARA TESTE (24/12 Deco): a conta da coordenação pode marcar ✓ no sábado 26/12 antes do dia. TIRAR depois do teste e NUNCA levar ao site oficial.
-const TESTE_FUTURO=""; // exceção de teste desligada
 const podeMarcar_CH=podeMarcar; podeMarcar=function(k){ const q=k.split("|"), v=tarefasSemana[k]||""; if(!v||ehApoio(v)) return false;
-  if(papel==="editor"&&q[0]===TESTE_FUTURO&&!semanaPassada(inicio)) return true;
   if(!podeMarcar_CH.apply(this,arguments)) return false; if(q[0]!==hojeIso()) return papel==="editor"; return chegouHoje(respDe(v)||v); };
 // Cheguei sem internet: fica guardado no aparelho (libera o ✓) e é enviado quando a internet voltar.
 const marcarChegada_CH=marcarChegada; marcarChegada=async function(){ if(navigator.onLine===false||soSalvo){ const eu=meuNomeEscalaLocal(); if(!eu){ mostrarToast("Sem internet agora. Tente de novo quando tiver sinal."); return; }
@@ -3899,7 +3898,7 @@ alternarEdicao=async function(){
     if((antes.eventos||"")!==(depois.eventos||"")||(antes.obs||"")!==(depois.obs||"")) lin.push("Eventos/observação alterados");
     L.push({semana:k,antes:antes,depois:depois,descricao:lin.join(NL)||"Alteração",por:meuEmail}); });
   const t=resumoMudancas();
-  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: continuar editando.")){ fotos=copia; return; }
+  if(!confirm("Confira o que mudou:"+NL+NL+L.map(x=>x.descricao).join(NL).slice(0,900)+NL+NL+"OK: publicar, registrar no Histórico e pedir ciente da equipe."+NL+"Cancelar: voltar à edição, sem publicar.")){ fotos=copia; return; }
   editando=false; desenhar(); av.textContent="Publicando… aguarde a confirmação do banco.";
   const res={}; for(const k of mud){ const s=carregar(semanaDe(k)), base=(k in baseEd)?baseEd[k]:(localStorage.getItem("testeAP_upd_"+k)||"");
     if(navigator.onLine===false){ res[k]="rede"; } else res[k]=await subirSemana(k,s,base);
@@ -3918,7 +3917,7 @@ function limparRascunho(){ localStorage.removeItem("testeAP_rascunho"); const b=
 function lerRascunho(){ try{ const R=JSON.parse(localStorage.getItem("testeAP_rascunho")||"null"); if(!R||R.por!==meuEmail) return null; const muda=Object.keys(R.semanas||{}).some(k=>JSON.stringify(R.semanas[k])!==JSON.stringify(R.fotos[k])); return muda?R:null; }catch(e){ return null; } }
 function continuarRascunho(){ const R=lerRascunho(); if(!R) return limparRascunho(); const ks=Object.keys(R.semanas).sort(); verAba("semana"); inicio=semanaDe(ks[0]);
   if(!editando) alternarEdicao_A2(); fotos=R.fotos; baseEd=R.base||{}; ks.forEach(k=>salvarAparelho(semanaDe(k),R.semanas[k])); guardarRascunho(); const b=document.getElementById("rascBanner"); if(b) b.remove(); desenhar();
-  document.getElementById("avisoModo").textContent="Edição retomada. Confira e toque em Concluir para publicar."; }
+  document.getElementById("avisoModo").textContent="Edição retomada. Confira e toque em Concluir e publicar."; }
 function descartarRascunho(){ if(!confirm("Descartar a edição que não foi concluída? Ela não foi publicada e vai se perder.")) return; const R=lerRascunho(); limparRascunho(); if(R) baixarEscalas().then(()=>desenhar()); }
 function bannerRascunho(){ if(papel!=="editor"||editando||!entrou) return; const R=lerRascunho(); const v=document.getElementById("vSemana"); if(!v) return; let b=document.getElementById("rascBanner");
   if(!R){ if(b) b.remove(); return; } if(b) return; const q=new Date(R.em).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",timeZone:"America/Belem"});
@@ -3990,7 +3989,7 @@ const aplicarMud_L3=aplicarMud; aplicarMud=function(m){ if(!m.aus||!editando) re
   if(!trabalha(antes)){ mostrarToast(m.nome+" não tem turno nesse dia."); return; }
   const s0=segunda(m.d), k=iso(s0); if(!fotos[k]) fotos[k]=carregar(s0); const s=carregar(s0); s.pessoas[m.nome][idxDia(m.d)]="AUSENTE"; salvar(s0,s);
   ausPend=ausPend.filter(x=>!(x.nome===m.nome&&x.dia===di)); ausPend.push({nome:m.nome,dia:di,tipo:m.aus,antes:antes,por:meuEmail}); guardarAusPend();
-  mostrarToast(m.nome+": ausência anotada. Ela só vale quando você tocar em Concluir."); };
+  mostrarToast(m.nome+": ausência anotada. Ela só vale quando você tocar em Concluir e publicar."); };
 const alternarEdicao_L3=alternarEdicao; alternarEdicao=async function(){
   if(!editando||papel!=="editor") return alternarEdicao_L3.apply(this,arguments);
   const P=ausPend.filter(x=>x.por===meuEmail&&celDiaAU(x.nome,semanaDe(x.dia))==="AUSENTE");
@@ -4042,7 +4041,7 @@ let cienteMud={}, cienteMudEm={};
 async function carregarCienteMud(k,upd){ if(!sb||soSalvo||!entrou||cienteMudEm[k]===upd) return; cienteMudEm[k]=upd;
   try{ const meu=(cientes[k]||[]).find(c=>c.email===meuEmail); let q=sb.from("historico").select("descricao,quando,depois").eq("semana",k).order("quando",{ascending:false}).limit(10);
     const r=await q; if(r.error) return; const desde=meu?meu.quando:"";
-    const lin=[]; (r.data||[]).filter(x=>!(x.depois&&x.depois.tipo)&&(!desde||x.quando>desde)).forEach(x=>String(x.descricao||"").split(NL).forEach(l=>{ l=l.trim(); if(l&&lin.indexOf(l)<0) lin.push(l); }));
+    const lin=[]; (r.data||[]).filter(x=>!(x.depois&&x.depois.tipo)&&(!desde||x.quando>desde)).forEach(x=>emPt(x.descricao).split(NL).forEach(l=>{ l=l.trim(); if(l&&lin.indexOf(l)<0) lin.push(l); }));
     cienteMud[k]=lin; desenharCiente(); }catch(e){} }
 const desenharCiente_B4=desenharCiente; desenharCiente=function(){ const r=desenharCiente_B4.apply(this,arguments); try{ const el=document.getElementById("avisoCiente"), cx=el&&el.querySelector(".ciente"); if(!cx) return r;
     const k=iso(segunda(new Date())), upd=localStorage.getItem("testeAP_upd_"+k)||""; carregarCienteMud(k,upd);
@@ -4285,9 +4284,9 @@ desenharPrevia=function(){
     if(!semanaPassada(prox)) h+="<button class='btn cheio' onclick='usarPrevia()'>Usar esta prévia na semana de "+dm(prox)+"</button>"; }
   el.innerHTML=h; el.style.display="block"; };
 async function usarPrevia(){ if(!previaGerada||papel!=="editor") return; const g=previaGerada;
-  if(!confirm("Colocar esta prévia na semana de "+g.k.slice(8)+"/"+g.k.slice(5,7)+" para você conferir e editar?"+NL+NL+"Ninguém é avisado agora. Só vale depois que você tocar em Concluir.")) return;
+  if(!confirm("Colocar esta prévia na semana de "+g.k.slice(8)+"/"+g.k.slice(5,7)+" para você conferir e editar?"+NL+NL+"Ninguém é avisado agora. Só vale depois que você tocar em Concluir e publicar.")) return;
   inicio=new Date(g.k+"T12:00:00"); if(!editando) await alternarEdicao();
-  if(!fotos[g.k]) fotos[g.k]=carregar(inicio); salvar(inicio,JSON.parse(JSON.stringify(g.s))); desenhar(); mostrarToast("Prévia colocada. Confira, ajuste se precisar e toque em Concluir para publicar."); }
+  if(!fotos[g.k]) fotos[g.k]=carregar(inicio); salvar(inicio,JSON.parse(JSON.stringify(g.s))); desenhar(); mostrarToast("Prévia colocada. Confira, ajuste se precisar e toque em Concluir e publicar."); }
 (function(){ const st=document.createElement("style"); st.textContent=".pv-auto{font-size:13px;color:#4b5563;margin:0 0 10px}.pv-tar{margin-top:6px;padding:6px 8px;background:#f3f6fc;border-radius:8px;font-size:13px}.pv-tar small{display:block;color:#6b7280;font-size:13px}.pv-avisos{margin:12px 0;padding:10px;border:1px solid #f0c36d;background:#fff8e6;border-radius:10px;font-size:13px}.pv-avisos ul{margin:6px 0 0 18px;padding:0}"; document.head.appendChild(st); })();
 // ===== Painel ao vivo da equipe (Deco 24/12): só chefia, no topo do Hoje. Quem está em turno, chegada, intervalo, tarefas feitas e pendentes, fechamento. Atualiza a cada 1 min =====
 function desenharPainelVivo(){
@@ -4367,57 +4366,78 @@ const desenharPlanilha_RV=desenharPlanilha; desenharPlanilha=function(){ const r
     const pb=document.querySelector("#mtPlan .mt-prox button.mt-ok"); if(pb){ pb.textContent="✓ Fiz"; pb.classList.add("rv-fiz"); pb.setAttribute("aria-label","Marcar que fiz"); } }catch(e){ console.error(e); } return r; };
 (function(){ const st=document.createElement("style"); st.textContent="#painelVivo .rv-dentro .bloco.aus{border:0;box-shadow:none;padding:8px 0 0;margin:8px 0 0;border-top:1px solid #eef0f5;border-radius:0;background:transparent}#painelVivo .pv-p2 .lnk{min-height:44px}#mtPlan .mt-ok.rv-fiz{width:auto;min-width:72px;padding:0 12px;border-radius:999px;background:#16a34a;color:#fff;font:700 14px Nunito,system-ui,sans-serif}#mtPlan table .rv-falta{font-size:13px;color:#9aa3b5}#mtPlan table .mt-ok.trav:not(.on){border:0;background:transparent}.cfg-esp{font-size:13px;color:#4b5563}#rvEv .sub,#hojeConteudo .rv-sem{margin-top:8px}"; document.head.appendChild(st); })();
 // ===== Layout Essencial (25/12, Hugo escolheu a opção A): fundo branco, linhas finas, uma informação por vez. Só aparência e textos: nenhuma regra muda aqui =====
-// Qual visual aparece: "A" (Essencial) ou "C" (Quadro AP, em teste a pedido do Hugo). Para trocar, mude só esta letra. Para espiar o outro: ?visual=A ou ?visual=C no endereço.
+// Qual visual aparece: "A" (Essencial) ou "C" (Quadro AP, escolhido pelo Hugo). Para trocar, mude só esta letra. Para espiar o outro: ?visual=A ou ?visual=C no endereço.
 const VISUAL_PADRAO="C";
 const VISUAL=(/^[AC]$/.exec((new URLSearchParams(location.search).get("visual")||"").toUpperCase())||[VISUAL_PADRAO])[0];
 document.documentElement.classList.add("visual-"+VISUAL.toLowerCase());
 if(VISUAL==="C"){ const tc=document.querySelector("meta[name=theme-color]"); if(tc) tc.content="#00336b"; }
 // "9h às 18h24" + "intervalo 12h às 13h", no lugar de "9 – 12/13 – 18:24"
-function horClaro(c){ if(!trabalha(c)) return null; if(c.x) return {h:c.x,iv:""}; const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS)));
+// "REVEILLON (18H)" aparece como "Réveillon, 18h"
+function leEvNome(x){ const t=String(x).replace(/\s*\((\d+)H(\d*)\)/i,(_,a,b)=>", "+a+"h"+b); return (t===t.toUpperCase()||/^[^a-z]*, \d+h/.test(t)?t.charAt(0)+t.slice(1).toLowerCase():t).replace(/\bReveillon\b/,"Réveillon"); }
+function horClaro(c){ if(!trabalha(c)) return null; if(c.x) return {h:leEvNome(c.x),iv:""}; const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS)));
   return {h:hBR(e)+" às "+hBR(saidaRel(c)),iv:c.semIv?"":"intervalo "+hBR(iv)+" às "+hBR(iv+60)}; }
-function clarearHorarios(){ if(editando) return; const s=carregar(inicio);
+function clarearHorarios(){ document.querySelectorAll("#tabela .cel .hor").forEach(h=>{ if(h.textContent.indexOf(" · ")>0&&!h.children.length) h.innerHTML=esc(h.textContent).replace(" · ","<br>"); }); if(editando) return; const s=carregar(inicio);
   document.querySelectorAll("#cards .card").forEach((cd,i)=>{ cd.querySelectorAll(".lin").forEach(l=>{ const b=l.querySelector("b"); if(!b) return; const c=(s.pessoas[b.textContent]||[])[i]; porHorario(l,c); l.style.order=trabalha(c)?String(min(c.h)):"9999"; }); });
   const quem=localStorage.getItem("testeAP_quem")||""; document.querySelectorAll("#listaMinha .item").forEach((it,i)=>porHorario(it,(s.pessoas[quem]||[])[i])); }
-function porHorario(l,c){ const h=l.querySelector(".cel .hor"), t=horClaro(c); if(h&&!h.dataset.claro){ const m=/^DSR ?([12]).*/.exec(h.textContent); if(m){ h.dataset.claro="1"; h.textContent="Folga"; h.insertAdjacentHTML("afterend","<span class='hor-iv'>DSR"+m[1]+"</span>"); return; } if(/^FOLGA (FERIADO|COMPENSATÓRIA)$/.test(h.textContent)) h.textContent=/FERIADO/.test(h.textContent)?"Folga de feriado":"Folga compensatória"; }
-  if(!h||!t||!t.iv||h.dataset.claro) return; h.dataset.claro="1"; h.textContent=t.h; h.insertAdjacentHTML("afterend","<span class='hor-iv'>"+t.iv+"</span>"); }
+function porHorario(l,c){ const h=l.querySelector(".cel .hor"), t=horClaro(c); if(h&&!h.dataset.claro){ const m=/^DSR ?([12]).*/.exec(h.textContent); if(m){ h.dataset.claro="1"; h.textContent="Folga"; h.insertAdjacentHTML("afterend","<span class='hor-iv'>DSR"+m[1]+"</span>"); return; } if(/^Folga compensatória|^FOLGA COMPENSATÓRIA$/.test(h.textContent)){ h.dataset.claro="1"; h.textContent="Folga"; h.insertAdjacentHTML("afterend","<span class='hor-iv'>Compensatória de feriado</span>"); return; } if(/^FOLGA (FERIADO|COMPENSATÓRIA)$/.test(h.textContent)) h.textContent=/FERIADO/.test(h.textContent)?"Folga de feriado":"Folga compensatória"; }
+  if(h&&t&&c.x) h.textContent=t.h; if(!h||!t||!t.iv||h.dataset.claro) return; h.dataset.claro="1"; h.textContent=linhaHorario(c); }
 // Hoje: o turno em letra grande
 const hBonita=t=>esc(t).replace(" às "," <span>às</span> ");
 // linha do turno: os dois períodos de trabalho, o intervalo no meio e, durante o turno, onde estamos agora
 function leTrilho(c,agora){ if(!trabalha(c)||c.x||c.semIv) return ""; const e=min(c.h), sa=saidaRel(c); let iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS))); if(iv<e) iv+=1440;
   const p=m=>Math.max(0,Math.min(100,(m-e)*100/(sa-e))).toFixed(1); return "<div class='le-tri' aria-hidden='true'><u style='width:"+p(iv)+"%'></u><u style='left:"+p(iv+60)+"%;right:0'></u>"+(agora!==null&&agora>=e&&agora<=sa?"<s style='left:"+p(agora)+"%'></s>":"")+"</div>"; }
 // quem coordena e não está na escala vê o resumo do dia no lugar do turno
-function leResumoDia(el){ const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), f=s.fechado[i], tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])).sort((a,b)=>min(s.pessoas[a.nome][i].h)-min(s.pessoas[b.nome][i].h)).map(p=>p.nome);
-  el.innerHTML="<div class='card-turno'><div class='le-rot'>"+(f?"Hoje":"Equipe de hoje")+"</div><div class='le-hora'>"+(f?"Clube fechado":tr.length?tr.length+" <span>"+(tr.length>1?"pessoas":"pessoa")+"</span>":"Ninguém")+"</div><div class='le-inf'>"+(f?esc(f.charAt(0)+f.slice(1).toLowerCase()):esc(tr.length>1?tr.slice(0,-1).join(", ")+" e "+tr[tr.length-1]:tr.join("")||"Não há turno na escala de hoje"))+"</div></div>"; }
-const desenharCardTurno_LE=desenharCardTurno; desenharCardTurno=function(){ desenharCardTurno_LE.apply(this,arguments); const el=document.getElementById("cardTurno"), nome=quemSouEu(); if(!el) return; if(!nome){ if(VISUAL==="C"&&papel==="editor") leResumoDia(el); return; } const t=proximoTurno(nome); if(t.nada) return;
+function leNomes(L){ return esc(L.length>1?L.slice(0,-1).join(", ")+" e "+L[L.length-1]:L.join("")); }
+function leDiaCurto(d,falta){ return (falta===1?"amanhã, ":"")+["seg","ter","qua","qui","sex","sáb","dom"][idxDia(d)]+" "+d.getDate(); }
+function leEquipeDia(d){ const s=carregar(segunda(d)), i=idxDia(d); return s.fechado[i]?[]:EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])).sort((a,b)=>min(s.pessoas[a.nome][i].h)-min(s.pessoas[b.nome][i].h)).map(p=>p.nome); }
+function leResumoDia(el){ const d=new Date(); d.setHours(12,0,0,0); const f=carregar(segunda(d)).fechado[idxDia(d)], tr=leEquipeDia(d); let px=null, n=1;
+  if(!tr.length) for(;n<15;n++){ const x=new Date(d.getTime()+n*864e5), L=leEquipeDia(x); if(L.length){ px={d:x,L:L}; break; } }
+  el.innerHTML="<div class='card-turno'>"+(tr.length?"<div class='le-rot'>Equipe de hoje</div><div class='le-hora'>"+tr.length+" <span>"+(tr.length>1?"pessoas":"pessoa")+"</span></div><div class='le-inf'>"+leNomes(tr)+"</div>"
+    :leEstado("Sem serviço hoje",f)+(px?"<div class='le-prox'><small>Próximo dia com equipe</small><b>"+leDiaCurto(px.d,n)+" · "+px.L.length+(px.L.length>1?" pessoas":" pessoa")+"</b></div><div class='le-inf'>"+leNomes(px.L)+"</div>":""))+"</div>"; }
+function leEstado(t,motivo){ return "<h2 class='le-est'>"+t+(motivo?" <span>"+esc(motivo.charAt(0)+motivo.slice(1).toLowerCase())+"</span>":"")+"</h2>"; }
+// o turno que vem depois do que está na tela
+function leDepois(nome,aPartir){ const h=new Date(); h.setHours(12,0,0,0); for(let n=aPartir;n<15;n++){ const d=new Date(h.getTime()+n*864e5), s=carregar(segunda(d)), i=idxDia(d), c=(s.pessoas[nome]||[])[i]; if(!s.fechado[i]&&trabalha(c)) return "Depois: "+leDiaCurto(d,n)+", "+esc(horClaro(c).h); } return ""; }
+const desenharCardTurno_LE=desenharCardTurno; desenharCardTurno=function(){ desenharCardTurno_LE.apply(this,arguments); const el=document.getElementById("cardTurno"), nome=quemSouEu(); if(!el) return; if(!nome){ if(VISUAL==="C"&&papel==="editor") leResumoDia(el); return; } const t=proximoTurno(nome);
+  if(VISUAL==="C"&&!t.agora&&t.d!==0){ const hj=t.hoje||{}, est=hj.fechado?leEstado("Sem serviço hoje",hj.fechado):hj.c==="DSR"||hj.c==="FERIADO"?leEstado("Folga hoje",hj.c==="FERIADO"?"Feriado":""):trabalha(hj.c)?leEstado("Turno encerrado"):hj.c==="AUSENTE"?leEstado("Ausente hoje"):leEstado("Você não trabalha hoje"), x=t.nada?null:horClaro(t.c);
+    el.innerHTML="<div class='card-turno'>"+est+"<div class='le-prox'><small>Próximo turno</small><b>"+(t.nada?"Ainda não definido":leDiaCurto(t.dia,t.d)+" · "+hBonita(x.h))+"</b></div>"
+      +(t.nada?"<div class='le-inf'>A escala das próximas semanas ainda não foi lançada.</div>":(x.iv||t.c.s?"<div class='le-inf'>"+[x.iv?"Intervalo das "+esc(x.iv.replace("intervalo ","")):"",t.c.s?"Setor: "+esc(nomeSetor(t.c.s)):""].filter(Boolean).join("<br>")+"</div>":""))+"</div>"; return; }
+  if(t.nada) return;
   const c=t.c, w=DIAS[idxDia(t.dia)].toLowerCase(), dm=t.dia.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}), h=horClaro(c), tag=el.querySelector(".tag-dia"), info=el.querySelector(".faixa-info");
-  const rot=t.agora?"Você está no turno agora":t.d===0?"Seu turno hoje":"Seu próximo turno: "+(t.d===1?"amanhã, "+w:w+", "+dm);
+  const rot=t.agora?"Você está no turno agora":t.d===0?"Você trabalha hoje":"Seu próximo turno: "+(t.d===1?"amanhã, "+w:w+", "+dm);
   const extra=info?info.textContent.split(" · ").filter(x=>!/^Intervalo/.test(x)).join(" · "):"";
   el.innerHTML="<div class='card-turno'>"+(tag?"<div class='le-tag'>"+esc(tag.textContent)+"</div>":"")+"<div class='le-rot'>"+rot+"</div><div class='le-hora'>"+hBonita(h.h)+"</div>"+(VISUAL==="C"?leTrilho(c,t.agora?new Date().getHours()*60+new Date().getMinutes()+(t.d===-1?1440:0):null):"")
-    +(h.iv?"<div class='le-inf'>Intervalo das "+esc(h.iv.replace("intervalo ",""))+"</div>":"")+(c.s?"<div class='le-inf'>Setor: "+esc(nomeSetor(c.s))+"</div>":"")+(extra?"<div class='le-inf'>"+esc(extra)+"</div>":"")+"</div>"; };
+    +(h.iv?"<div class='le-inf'>Intervalo das "+esc(h.iv.replace("intervalo ",""))+"</div>":"")+(c.s?"<div class='le-inf'>Setor: "+esc(leSetor(c.s))+"</div>":"")+(extra?"<div class='le-inf'>"+esc(extra)+"</div>":"")+(VISUAL==="C"?(d=>d?"<div class='le-dep'>"+d+"</div>":"")(leDepois(nome,t.d===-1?0:1)):"")+"</div>"; };
 // Hoje: lista simples no lugar dos botões repetidos
+// "Ponto de Venda" por extenso onde cabe (espaço que não quebra: assim o troca-siglas não volta para PDV)
+function leSetor(s){ return nomeSetor(s).replace(/PDV/g,"Ponto\u00a0de\u00a0Venda"); }
+// siglas explicadas onde aparecem: Hoje (equipe e folgas) e edição (setor)
+function leSiglas(){ const ps=[...document.querySelectorAll("#hojeConteudo>.pessoas")].pop(); let l=document.getElementById("legHoje"); if(ps){ if(!l){ l=document.createElement("p"); l.id="legHoje"; l.className="le-sig"; l.innerHTML="<b>PDV</b> = Ponto\u00a0de\u00a0Venda. <b>DSR1</b> e <b>DSR2</b> = as 2 folgas da semana."; } if(ps.nextElementSibling!==l) ps.after(l); } else if(l) l.remove();
+  const pd=document.getElementById("pularDia"); let e=document.getElementById("legEdita"); if(pd&&editando&&!e) pd.insertAdjacentHTML("beforebegin","<p id='legEdita' class='le-sig so-tela'>No setor: <b>PDV</b> = Ponto\u00a0de\u00a0Venda, <b>CENT</b> = Centrais, <b>BUFF</b> = Buffet, <b>DEV.</b> = Devolução, <b>DIREX</b> = Diretoria.</p>"); else if(!editando&&e) e.remove(); }
 let leEquipe=false;
 const LE_IC={leTar:ICO.ok,leFech:ICO.cad,leEq:ICO.eq,leRel:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>'};
-function leLinha(id,t,s,acao,mais,num){ return "<button class='le-lin' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+">"+(VISUAL==="C"?"<em class='le-ic'>"+LE_IC[id]+"</em>":"")+"<span><b>"+t+"</b><small>"+s+"</small></span>"+(VISUAL==="C"&&num!==undefined&&num!==""?"<strong class='le-num'>"+num+"</strong>":"")+"<i aria-hidden='true'>›</i>"+"</button>"; }
+// ref: linha de consulta, sem nada para a pessoa fazer agora; fica menor
+function leLinha(id,t,s,acao,mais,num,ref){ return "<button class='le-lin"+(ref&&VISUAL==="C"?" le-ref":"")+"' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+">"+(VISUAL==="C"?"<em class='le-ic'>"+LE_IC[id]+"</em>":"")+"<span><b>"+t+"</b><small>"+s+"</small></span>"+(VISUAL==="C"&&num!==undefined&&num!==""?"<strong class='le-num'>"+num+"</strong>":"")+"<i aria-hidden='true'>›</i>"+"</button>"; }
 function leIrTarefas(){ verAba("tarefas"); setTimeout(()=>{ const t=document.getElementById("tarMinhas"); if(t) t.scrollIntoView({block:"start"}); },200); }
 function leAbrirEquipe(){ leEquipe=!leEquipe; leArrumarHoje(); }
-function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=document.getElementById("vHoje"); if(!at||!sec) return; const eu=quemSouEu(), hj=hojeBelem(); let h="";
+function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=document.getElementById("vHoje"); if(!at||!sec) return; const eu=quemSouEu(), hj=hojeBelem(), agir=[], ref=[], por=(id,t,s,a,m,n,f)=>(f?agir:ref).push(leLinha(id,t,s,a,m,n,!f)); let h="";
   if(eu){ const ks=minhasHojeK(eu), f=ks.filter(k=>tarefasFeito[k]).length, p=ks.length-f;
-    h+=leLinha("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":(VISUAL==="C"?"Para fazer hoje":p+" para fazer hoje")+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()","",ks.length?p||"✓":0); }
-  else h+=leLinha("leTar","Tarefas","Ver a divisão da equipe","verAba('tarefas')");
-  let fs="Ver os fechamentos", fn=""; try{ const inf=infoDiaFech(hj), feito=(fechLista||[]).find(f=>f.data===hj); fs=feito?"O de hoje já foi enviado":inf.fechado?"Clube sem serviço hoje":!inf.resp?fs:inf.resp===eu?"Hoje é você quem envia, ao sair":"Hoje quem envia é "+esc(inf.resp); if(feito) fn="✓"; else if(!inf.fechado&&inf.resp&&inf.sai) fn=hBR(typeof inf.sai==="number"?inf.sai:min(inf.sai)); }catch(e){}
-  h+=leLinha("leFech","Fechamento",fs,"verAba('fechamento')","",fn);
+    por("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":(VISUAL==="C"?"Para fazer hoje":p+" para fazer hoje")+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()","",ks.length?p||"✓":VISUAL==="C"?"":0,p>0); }
+  else por("leTar","Tarefas","Ver a divisão da equipe","verAba('tarefas')");
+  let fs="Ver os fechamentos", fn="", meuF=false; try{ const inf=infoDiaFech(hj), feito=(fechLista||[]).find(f=>f.data===hj); fs=feito?"O de hoje já foi enviado":inf.fechado?"Clube sem serviço hoje":!inf.resp?fs:inf.resp===eu?"Hoje é você quem envia, ao sair":"Hoje quem envia é "+esc(inf.resp); meuF=!feito&&!inf.fechado&&inf.resp===eu&&!!eu; if(feito) fn="✓"; else if(!inf.fechado&&inf.resp&&inf.sai) fn=hBR(typeof inf.sai==="number"?inf.sai:min(inf.sai)); }catch(e){}
+  por("leFech","Fechamento",fs,"verAba('fechamento')","",fn,meuF);
   const rel=document.getElementById("relHoje"); if(rel){ const n=[...rel.querySelectorAll("b")].filter(b=>/^nº/.test(b.textContent)).map(b=>b.textContent), atr=rel.querySelector(".rel-atr"); rel.style.display="none";
-    h+=leLinha("leRel",(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)"); }
+    por("leRel",(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)","","",!!atr); }
   const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), fechado=s.fechado[i];
-  if(fechado) h+=leLinha("leEq","Equipe hoje","Ninguém trabalha hoje","leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); else { const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
-    const atr=papel==="editor"?tr.filter(p=>(statusPresenca(p.nome)||{}).cls==="atr").length:0;
-    h+=leLinha("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):"")+(atr?"<br><em>"+(atr===1?"1 ainda não marcou chegada":atr+" ainda não marcaram chegada")+"</em>":""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
-  if(at.innerHTML!==h) at.innerHTML=h;
+  const chefia=papel==="editor"; // coordenação: o Painel da Equipe fica sempre aberto, então a linha "Equipe hoje" só existe para quem é da equipe
+  if(chefia){} else if(fechado) por("leEq","Equipe hoje","Ninguém trabalha hoje","leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); else { const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
+    por("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
+  h=agir.concat(ref).join(""); if(at.innerHTML!==h) at.innerHTML=h;
   if(VISUAL==="C"&&!document.getElementById("leFaixa")) document.getElementById("chegBox").insertAdjacentHTML("afterend","<div id='leFaixa' class='le-faixa' aria-hidden='true'></div>");
   const fx=document.getElementById("leFaixa"), na=document.getElementById("avisoNatal"); if(fx&&na&&fx.nextElementSibling!==na) fx.after(na); // a mensagem do dia fica fora da faixa azul, com cor própria
+  leSeloRecado(na);
   leEventos();
   // aviso de ausência esperando a coordenação nunca fica escondido
-  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend);
+  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!chefia&&!leEquipe&&!pend); sec.classList.toggle("le-semsv",chefia&&leFechadoHoje());
   const cg=document.querySelector("#chegBox .cheg"); if(cg){ const b=cg.querySelector(":scope > b"), dc=cg.querySelector(".zm-dica"); if(b&&/^Chegada/.test(b.textContent)) b.remove(); if(dc) dc.remove(); }
   document.querySelectorAll("#painelVivo .pv-p").forEach(p=>{ const n=(p.querySelector(".pv-p1 b")||{}).textContent, sp=p.querySelector(".pv-p1 span"), c=(s.pessoas[n]||[])[i], t=horClaro(c); if(sp&&t) sp.textContent=t.h+(c.s?" · "+nomeSetor(c.s):"");
     const ls=[...p.querySelectorAll(":scope > small")]; if(!ls.length) return; const det=document.createElement("details"); det.className="le-det"; det.open=leAbertos.has(n); det.innerHTML="<summary>Ver tarefas</summary>"; ls[0].before(det); ls.forEach(x=>det.appendChild(x));
@@ -4427,16 +4447,104 @@ const desenharPainelVivo_LE=desenharPainelVivo; desenharPainelVivo=function(){ c
 const desenharAusCheg_LE=desenharAusCheg; desenharAusCheg=function(){ const r=desenharAusCheg_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharRelHoje_LE=desenharRelHoje; desenharRelHoje=function(){ const r=desenharRelHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharAtalhosHoje_LE=desenharAtalhosHoje; desenharAtalhosHoje=function(){ const r=desenharAtalhosHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
+// selo da mensagem do dia: estrela no Natal, fogos no Ano Novo
+function leSeloRecado(na){ if(VISUAL!=="C"||!na||na.querySelector(".le-selo")) return;
+  const raio=(g,r1,r2)=>{ const a=g*Math.PI/180, x=Math.sin(a), y=-Math.cos(a); return "M"+(x*r1).toFixed(1)+" "+(y*r1).toFixed(1)+"L"+(x*r2).toFixed(1)+" "+(y*r2).toFixed(1); };
+  const n=[...Array(24).keys()], fundo="<path d='"+n.map(i=>raio(i*15,30,120)).join("")+"' stroke='#fff' stroke-opacity='.16'/>";
+  const fig=anoNovo()?"<path d='"+n.filter(i=>i%2===0).map(i=>raio(i*15,i%4?9:7,i%4?15:20)).join("")+"' stroke='#fff' stroke-width='2' stroke-linecap='round'/><circle r='2.4' fill='#fff' stroke='none'/>"
+    :"<path d='M0-23L3.2-5.6 10-10 5.6-3.2 18 0 5.6 3.2 10 10 3.2 5.6 0 23-3.2 5.6-10 10-5.6 3.2-18 0-5.6-3.2-10-10-3.2-5.6Z' fill='#fff' stroke='none'/>";
+  na.insertAdjacentHTML("afterbegin","<svg class='le-selo' viewBox='-34 -34 68 68' preserveAspectRatio='xMidYMid meet' aria-hidden='true'>"+fundo+fig+"</svg>");
+  na.querySelector("b").insertAdjacentHTML("afterend","<button class='le-ler' aria-expanded='false'>Ler<i> mensagem</i></button>"); const ler=na.querySelector(".le-ler"); ler.onclick=()=>{ const on=na.classList.toggle("aberta"); ler.setAttribute("aria-expanded",String(on)); ler.innerHTML=on?"Recolher":"Ler<i> mensagem</i>"; };
+  na.querySelector(".fechar-natal").innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M5 5l14 14M19 5L5 19'/></svg>"; }
 // Eventos: data, nome e detalhes em colunas (quando a linha segue o formato "Quinta-feira 31/12 – Réveillon – 18h")
 function leEventos(){ if(VISUAL!=="C") return; document.querySelectorAll("#hojeConteudo .bloco > ol, #eventos > ol").forEach(ol=>{ if(ol.dataset.le) return; ol.dataset.le="1"; ol.classList.add("le-ev"); ol.querySelectorAll("li").forEach(li=>{ if(li.children.length) return; const p=li.textContent.split(/\s+[–-]\s+/), m=/^(\S+?)(?:-feira)?\s+(\d\d?\/\d\d)$/.exec(p[0].trim()); if(!m||p.length<2) return;
-    li.innerHTML="<time>"+esc(m[1].slice(0,3))+"<b>"+m[2]+"</b></time><span><b>"+esc(p[1])+"</b>"+(p.length>2?"<small>"+esc(p.slice(2).join(", "))+"</small>":"")+"</span>"; }); }); }
+    li.innerHTML="<time>"+esc(m[1].slice(0,3))+" <b>"+m[2]+"</b></time><i class='ev-s'> – </i><span><b>"+esc(p[1])+"</b>"+(p.length>2?"<i class='ev-s'> – </i><small>"+esc(p.slice(2).join(", "))+"</small>":"")+"</span>"; }); }); leEvPassados(); }
+// evento de dia que já passou sai da lista principal e fica atrás de "Já passaram"
+let leVerPass=false;
+function leEvPassados(){ const hj=hojeIso(); document.querySelectorAll("#hojeConteudo .bloco > ol, #eventos > ol").forEach(ol=>{ const d0=ol.closest("#eventos")?inicio:segunda(new Date()); let n=0;
+    [...ol.children].forEach(li=>{ const m=/(\d\d?)\/(\d\d)/.exec(li.textContent); let ps=false; if(m) for(let i=0;i<7;i++){ const d=new Date(d0); d.setDate(d.getDate()+i); if(d.getDate()===+m[1]&&d.getMonth()+1===+m[2]) ps=iso(d)<hj; } li.classList.toggle("ev-pass",ps); if(ps) n++; });
+    const todos=n>0&&n===ol.children.length, bx=ol.parentNode; ol.classList.toggle("ev-todos",leVerPass); bx.querySelectorAll(":scope > .le-evp").forEach(x=>x.remove()); if(!n||iso(d0)<iso(segunda(new Date()))){ ol.classList.add("ev-todos"); return; }
+    ol.insertAdjacentHTML("afterend",(todos?"<p class='le-evp le-evn'>Nenhum evento daqui até domingo.</p>":"")+"<button class='le-evp lnk so-tela' aria-expanded='"+leVerPass+"' onclick='leVerPass=!leVerPass;leEvPassados()'>"+(leVerPass?"Esconder os que já passaram":"Ver os que já passaram ("+n+")")+"</button>"); }); }
 // Tarefas: um aviso só no lugar de repetir "Toque em Cheguei primeiro" em cada linha; a divisão automática já autorizada fica recolhida
 let leAuto=false;
 function leArrumarTarefas(){ const v=document.getElementById("vTarefas"); if(!v) return; v.classList.toggle("oculto",aba!=="tarefas"); if(aba!=="tarefas") return; // antes, Tarefas continuava aparecendo em cima das outras abas
   const bx=document.getElementById("tarMinhas"), st=bx?[...bx.querySelectorAll(".tm-st:not(.ok)")].filter(x=>/Cheguei/.test(x.textContent)):[]; if(st.length){ st.forEach(x=>x.remove()); const i=bx.querySelector(".tm-instr"); if(i) i.innerHTML="Para começar a marcar, toque em <b>Cheguei ao clube</b>. <button class='lnk' onclick=\"verAba('hoje')\">Ir para Hoje</button>"; }
-  const da=document.getElementById("divAuto"), h3=da&&da.querySelector("h3"); if(h3){ const pode=!!da.querySelector(".da-ok"); da.classList.toggle("le-rec",pode); da.classList.toggle("le-aberta",leAuto);
+  const da=document.getElementById("divAuto"), h3=da&&da.querySelector("h3"); if(h3){ const pode=!!da.querySelector(".da-ok")||leFechadoHoje(); if(pode&&!da.querySelector(".da-ok")&&da.querySelector(".btn.cheio")&&!h3.querySelector("small")) h3.insertAdjacentHTML("beforeend","<small>Falta autorizar os próximos dias</small>"); da.classList.toggle("le-rec",pode); da.classList.toggle("le-aberta",leAuto);
     if(pode&&!h3.dataset.le){ h3.dataset.le="1"; h3.setAttribute("role","button"); h3.tabIndex=0; const ab=()=>{ leAuto=!leAuto; da.classList.toggle("le-aberta",leAuto); h3.setAttribute("aria-expanded",String(leAuto)); }; h3.onclick=ab; h3.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); ab(); } }; } if(pode) h3.setAttribute("aria-expanded",String(leAuto)); } }
-const desenharTarefas_LE=desenharTarefas; desenharTarefas=function(){ const r=desenharTarefas_LE.apply(this,arguments); try{ leArrumarTarefas(); }catch(e){ console.error(e); } return r; };
+// Equipe: "Desativar" fica dentro do "…" de cada pessoa. Nunca aparece para quem está usando nem para o Administrador
+let eqAberto="";
+function leEqAt(t){ return esc(t).replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function leEqMais(nome,email){ const em=(email?[email]:emailsDe(nome)).map(x=>x.toLowerCase()), eu=(meuEmail||"").toLowerCase(); if(em.includes(eu)||acessosLista.some(a=>a.gestor&&em.includes(a.email.toLowerCase()))) return "";
+  const quem=nome||(acessosLista.find(a=>a.email===email)||{}).nome||email, ab=eqAberto===nome+"|"+email;
+  return "<button class='eq-mais' data-n='"+leEqAt(nome)+"' data-e='"+leEqAt(email)+"' data-q='"+leEqAt(quem)+"' aria-expanded='"+ab+"' aria-label='Mais opções para "+leEqAt(quem)+"' onclick='leEqAbrir(this)'><i></i><i></i><i></i></button>"+(ab?leEqPainel(nome,email,quem):""); }
+function leEqPainel(nome,email,quem){ const n=(email?[email]:emailsDe(nome)).length;
+  return "<div class='eq-pn' role='group'><b>Desativar "+esc(quem)+"?</b><ul><li>"+(n?"Perde o acesso ao site"+(n>1?" ("+n+" e-mails)":"")+" e para de receber avisos.":"Ainda não tem acesso ao site.")+"</li>"+(nome?"<li>Sai da escala a partir desta semana. As escalas antigas continuam mostrando o nome.</li>":"")+"<li>Fica registrado no Histórico.</li></ul><div class='eq-pb'><button class='btn linha' onclick='leEqFechar()'>Cancelar</button><button class='btn eq-des' onclick='leEqDesativar(this)'>Desativar "+esc(quem)+"</button></div></div>"; }
+function leEqFechar(){ eqAberto=""; document.querySelectorAll("#cfgEquipeCorpo .eq-pn").forEach(x=>x.remove()); document.querySelectorAll("#cfgEquipeCorpo .eq-mais").forEach(x=>x.setAttribute("aria-expanded","false")); }
+function leEqAbrir(b){ const k=b.dataset.n+"|"+b.dataset.e, era=eqAberto===k; leEqFechar(); if(era) return; eqAberto=k; b.setAttribute("aria-expanded","true"); b.insertAdjacentHTML("afterend",leEqPainel(b.dataset.n,b.dataset.e,b.dataset.q)); b.nextElementSibling.scrollIntoView({behavior:"smooth",block:"nearest"}); }
+async function leEqDesativar(bt){ const b=bt.closest(".eq-lin").querySelector(".eq-mais"); if(bt.disabled) return; bt.disabled=true; bt.textContent="Desativando…"; eqAberto=""; try{ await desativarPessoa(b.dataset.n,b.dataset.e,true); }catch(e){ console.error(e); leEqFechar(); mostrarToast("Não deu certo (sem internet?). Tente de novo."); } }
+// Avisos em duas partes: "Precisa agir" (some quando a pessoa resolve) e "Informativo" (lido ou não lido)
+function leAgir(){ if(!entrou||!meuEmail) return []; const L=[], eu=meuNomeEscala(), ed=papel==="editor", add=(ic,t,d,b,f)=>L.push({ic:ic,t:t,d:d,b:b,f:f}), sem=n=>relSem(n).txt;
+  if(sinoPendCiente()) add(ICO.sino,"Falta o seu Ciente","A escala desta semana mudou.","Conferir",()=>verAba("hoje"));
+  if(ed) ausLista.filter(a=>a.estado==="pendente").forEach(a=>add(ICO.pes,"Ausência para confirmar",a.nome+", em "+dmBR(a.dia)+".","Responder",()=>leIrPara("hoje","#painelVivo .tr-card")));
+  trocasTar.forEach(t=>{ const o=nomeLocal(t.local)+", "+(NOME_COL[t.coluna]||t.coluna)+", em "+dmBR(t.dia)+"."; if(t.dia<hojeBelem()) return; if(eu&&t.colega===eu&&t.estado==="colega") add(ICO.ok,t.pedinte+" pediu uma troca de tarefa",o,"Responder",()=>leIrPara("hoje","#trocasTarHoje")); else if(ed&&t.estado==="chefia") add(ICO.ok,"Troca de tarefa para aprovar",t.pedinte+" para "+t.colega+": "+o,"Responder",()=>leIrPara("hoje","#trocasTarHoje")); });
+  (lePendFech()||[]).filter(x=>podeFech(x.k)).forEach(x=>add(ICO.cad,"Fechamento de "+leDiaCurto(dDe(x.k))+"/"+x.k.slice(5,7)+" pendente",x.resp===eu?"É seu.":"Responsável: "+(x.resp||"não definido na escala")+".","Enviar",async()=>{ verAba("fechamento"); if(fechAlvo!==x.k) await leEnviarPend(x.k); }));
+  for(let n=165;n<relAtual();n++){ const x=n; if(relEm&&!relFeitos[x]&&podeMarcarRel(x)) add(LE_IC.leRel,"Relatório nº "+x+" pendente",(relResp(x)===eu?"É seu":"Responsável: "+relResp(x))+" ("+sem(x)+").","Marcar feito",()=>marcarRel(x,true)); }
+  if(ed&&iso(inicio)===iso(segunda(new Date()))&&divisaoPendente()) add(ICO.ok,"Divisão de tarefas para autorizar",divisaoPendente()==="mudou"?"A escala desta semana mudou depois da última autorização.":"A equipe só vê as tarefas desta semana depois disso.","Abrir",()=>{ leAuto=true; leIrPara("tarefas","#divAuto"); });
+  return L; }
+function leIrPara(a,sel){ verAba(a); setTimeout(()=>{ const e=document.querySelector(sel); if(e) e.scrollIntoView({behavior:"smooth",block:"center"}); },300); }
+sinoNaoLidos=function(){ let n=0; try{ n=leAgir().length; }catch(e){ console.error(e); } return n+sinoItens.filter(x=>!sinoEhLido(x)).length; };
+let leAgirL=[];
+function leAgirIr(i){ const x=leAgirL[i]; fecharSino(); if(x) x.f(); }
+function leSinoHtml(){ leAgirL=leAgir(); sinoMostrados=sinoItens.slice(); const n=sinoMostrados.filter(x=>!sinoEhLido(x)).length;
+  return "<div class='sp-top'><b>Avisos</b><button onclick='fecharSino()' aria-label='Fechar'>✕</button></div>"
+   +"<h3 class='sp-h'>Precisa agir"+(leAgirL.length?" <em>"+leAgirL.length+"</em>":"")+"</h3>"+(leAgirL.length?"<div class='sp-ag'>"+leAgirL.map((x,i)=>"<div class='sp-al'><span class='ic'>"+x.ic+"</span><div><b>"+esc(x.t)+"</b><small>"+esc(x.d)+"</small></div><button class='btn linha' aria-label='"+leEqAt(x.b+": "+x.t)+"' onclick='event.stopPropagation();leAgirIr("+i+")'>"+x.b+"</button></div>").join("")+"</div>":"<p class='sp-ok'>Nada para resolver agora.</p>")
+   +"<div class='sp-inf'><h3 class='sp-h'>Informativo</h3>"+(n?"<button class='lnk sp-todos' onclick='event.stopPropagation();sinoTodosLidos()'>Marcar "+(n>1?"os "+n+" como lidos":"como lido")+"</button>":"")+"</div>"
+   +(sinoMostrados.length?"<ul>"+sinoMostrados.map((x,i)=>{ const l=sinoEhLido(x); return "<li class='"+(l?"lido":"novo")+"' role='button' tabindex='0' onkeydown='if(event.key===\"Enter\") irSino("+i+")' onclick='irSino("+i+")'><span class='ic'>"+x.ic+"</span><div>"+esc(semSiglas(x.tx))+"<small>"+new Date(x.q).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})+" · <span class='sp-est'>"+(l?"Lido":"Não lido")+"</span></small></div></li>"; }).join("")+"</ul>":"<p class='sp-ok'>Nenhum aviso nos últimos 14 dias.</p>")+"<div class='sp-pe'>Mostra os últimos 14 dias.</div>"; }
+function leSinoAtualizar(){ const p=document.getElementById("sinoPainel"); if(p){ const h=leSinoHtml(); if(p.dataset.h!==h){ const y=p.scrollTop; p.dataset.h=h; p.innerHTML=h; p.scrollTop=y; } } atualizarSinoNum(); }
+abrirSino=function(){ const p=document.getElementById("sinoPainel"); if(p){ p.remove(); return; } document.body.insertAdjacentHTML("beforeend","<div id='sinoPainel' class='sino-painel' role='dialog' aria-label='Avisos'></div>"); leSinoAtualizar(); Promise.all([carregarSino(true),leCarregarPend(true)]).then(leSinoAtualizar); };
+sinoTodosLidos=function(){ sinoItens.forEach(sinoMarcarLido); leSinoAtualizar(); };
+// Ajuda: assuntos em grupos, cada um abre no toque; a busca abre o que achou
+[["Dias especiais","aparecem com um selo em todas as abas e no WhatsApp: 24/12 até 15h, 25/12 e 01/01 sem serviço, 31/12 a partir das 19h. Em dia sem serviço, Tarefas e Fechamento não pedem nada: mostram só o que ficou pendente."],["Assistente da escala","só para a coordenação: na Semana, toque em Editar a escala e depois em Editar por texto. Escreva do jeito que fala (ex.: troca a folga da Bia de terça para quinta), confira o antes e depois e confirme."],["Fechamento","foto dos termômetros e foto ou vídeo da porta trancada. Recebem o aviso quem trabalha no dia e a coordenação. No calendário, ✓ é entregue, ! é pendente e — é dia sem serviço."]].forEach(([t,x])=>{ const a=AJUDA_B6.find(y=>y[0]===t); if(a) a[1]=x; });
+AJUDA_B6.push(["Editar a escala","só para a coordenação: na Semana, toque em Editar a escala. Enquanto a barra Editando aparece, a equipe ainda não vê. Cancelar descarta tudo; Concluir e publicar mostra para a equipe."],["Avisos do sino","Precisa agir traz o que espera por você, com um botão para resolver. Informativo é só para saber."]);
+const LE_AJ=[["Escala",["Horário","Dias especiais","Folgas","Em turno hoje","Ciente","Troca de turno","Eventos","Editar a escala","Assistente da escala","Imprimir","WhatsApp","Siglas"]],["Meu turno",["Chegada","Intervalo","Ausência"]],["Tarefas e fechamento",["Tarefas","Marcar ✓","Troca de tarefa","Tarefas feitas","Apoio","Fechamento","Relatórios"]],["Conta e celular",[]]];
+function leAjuda(){ const d=ajudaDetalhes(); if(!d||!d.dataset.b6||d.dataset.le||!d.querySelector("#ajBusca")) return; d.dataset.le="1"; const it=[...d.querySelectorAll("p")].map(p=>{ const b=p.querySelector("b"), t=b?b.textContent.replace(/:$/,"").trim():"", c=p.cloneNode(true); if(b) c.querySelector("b").remove(); let h=c.innerHTML.trim(); h=h.charAt(0).toUpperCase()+h.slice(1); p.remove(); return {t:t,h:h}; }).filter(x=>x.t);
+  const usados=new Set(), gs=LE_AJ.map(([g,ts])=>[g,ts.map(t=>it.find(x=>x.t===t)).filter(Boolean)]); gs.forEach(g=>g[1].forEach(x=>usados.add(x))); gs[3][1]=it.filter(x=>!usados.has(x));
+  const ind=d.querySelector(".aj-det"); if(ind) ind.remove(); d.querySelector("#ajNada").insertAdjacentHTML("beforebegin","<nav class='aj-anc' aria-label='Assuntos da Ajuda'>"+gs.map((g,i)=>"<button onclick='leAjIr("+i+")'>"+g[0]+"</button>").join("")+"</nav>");
+  d.insertAdjacentHTML("beforeend",gs.map((g,i)=>"<section class='aj-g' id='ajG"+i+"'><h3>"+g[0]+"</h3>"+g[1].map(x=>"<details class='aj-i'><summary>"+esc(x.t)+"</summary><div>"+x.h+"</div></details>").join("")+"</section>").join("")); }
+function leAjIr(i){ filtrarAjuda(""); const g=document.getElementById("ajG"+i); if(g) g.scrollIntoView({behavior:"smooth",block:"start"}); }
+filtrarAjuda=function(q){ const d=ajudaDetalhes(); if(!d) return; leAjuda(); const inp=document.getElementById("ajBusca"); if(inp&&inp.value!==q) inp.value=q; const lm=x=>semAcento(String(x||"").toLowerCase()).trim(), t=lm(q), L=[...d.querySelectorAll(".aj-i")]; const ach=L.filter(x=>!t||lm(x.textContent).includes(t)), tit=ach.filter(x=>t&&lm(x.querySelector("summary").textContent).includes(t));
+  L.forEach(x=>{ x.style.display=ach.includes(x)?"":"none"; x.open=!!t&&(tit.length?tit[0]===x:ach.length<3&&ach.includes(x)); }); d.querySelectorAll(".aj-g").forEach(g=>{ g.style.display=[...g.querySelectorAll(".aj-i")].some(x=>ach.includes(x))?"":"none"; }); const nd=document.getElementById("ajNada"); if(nd) nd.style.display=ach.length?"none":""; const an=d.querySelector(".aj-anc"); if(an) an.style.display=t?"none":""; };
+// Dia sem serviço: Tarefas e Fechamento não pedem nada; só mostram o que ficou pendente, com o responsável
+function leSemServ(k){ return !!(DIAS_ESPECIAIS[k]||{}).semServico||!!infoDiaFech(k).fechado; }
+function leFechadoHoje(){ return leSemServ(hojeBelem()); }
+let lePF={dia:"",em:0,feitos:null};
+async function leCarregarPend(forcar){ const h=hojeBelem(); if(!sb||!entrou||soSalvo||(!forcar&&lePF.dia===h&&Date.now()-lePF.em<60000)) return; lePF.em=Date.now(); const a=dDe(h); a.setDate(a.getDate()-7);
+  try{ const r=await sb.from("fechamentos").select("data").gte("data",iso(a)).lte("data",h); if(!r.error){ lePF={dia:h,em:Date.now(),feitos:new Set(r.data.map(x=>x.data))}; leSemServico(); atualizarSinoNum(); } }catch(e){} }
+// últimos 7 dias, mesmo quando viram o mês (em 01/01 ainda aparece o que ficou de dezembro). null = não deu para conferir
+function lePendFech(){ const h=hojeBelem(); if(lePF.dia!==h||!lePF.feitos) return null; const out=[]; for(let n=7;n>=1;n--){ const d=dDe(h); d.setDate(d.getDate()-n); const k=iso(d), inf=infoDiaFech(k); if(k<FECH_INICIO||inf.sem||inf.fechado||lePF.feitos.has(k)) continue; out.push({k:k,resp:inf.resp}); } return out; }
+function lePendLinha(t,resp,bt){ return "<div class='ss-lin'><div><b>"+t+"</b><small>Responsável: "+esc(resp||"não definido na escala")+"</small></div>"+bt+"</div>"; }
+function leSemServHtml(tar){ const h=hojeBelem(), s=carregar(segunda(dDe(h))), mot=FERIADOS[h]||s.fechado[idxDia(dDe(h))]||"", pf=lePendFech();
+  let L=(pf||[]).map(x=>lePendLinha("Fechamento de "+leDiaCurto(dDe(x.k))+"/"+x.k.slice(5,7),x.resp,tar?"<button class='lnk' onclick=\"verAba('fechamento')\">Abrir</button>":podeFech(x.k)?"<button class='btn linha' aria-expanded='"+(fechAlvo===x.k)+"' onclick=\"leEnviarPend('"+x.k+"')\">"+(fechAlvo===x.k?"Fechar":"Enviar")+"</button>":""));
+  if(tar) for(let n=relAtual()-1;n>=165;n--) if(!relFeitos[n]) L.push(lePendLinha("Relatório nº "+n+" ("+relSem(n).txt+")",relResp(n),podeMarcarRel(n)?"<button class='btn linha' onclick='marcarRel("+n+",true)'>Marcar feito</button>":""));
+  return "<h3 class='ss-t'>Sem serviço hoje</h3><p class='ss-p'>"+(mot?esc(mot.charAt(0)+mot.slice(1).toLowerCase())+". ":"")+"Nada a fazer hoje.</p>"+(L.length?"<h4 class='ss-h'>Ficou pendente de antes</h4>"+L.join(""):"")+(pf?L.length?"":"<p class='ss-p'>Nenhuma pendência antiga.</p>":"<p class='ss-p'>"+(soSalvo||navigator.onLine===false?"Sem internet: não dá para conferir os fechamentos antigos agora.":"Conferindo os fechamentos antigos…")+"</p>"); }
+function leSemServico(){ const f=leFechadoHoje(), vt=document.getElementById("vTarefas"), vf=document.getElementById("vFechamento"); if(!f&&!document.querySelector(".le-ss")){ if(vt) vt.classList.toggle("dia-sem",leSemServ(isoDiaSem(inicio,diaTar||0))); return; }
+  vt.classList.toggle("dia-sem",leSemServ(isoDiaSem(inicio,diaTar||0))); vt.classList.toggle("hoje-sem",f); const jaTem=(fechLista||[]).some(x=>x.data===hojeBelem()); vf.classList.toggle("hoje-sem",f&&!jaTem); vf.classList.toggle("pend-aberta",!!fechAlvo);
+  [["leTarSem",document.getElementById("relatorioSemana"),true],["leFechSem",document.getElementById("diaTrabFech")||document.getElementById("fechHoje"),false]].forEach(([id,ref,tar])=>{ let b=document.getElementById(id); if(!f||(!tar&&jaTem)){ if(b) b.remove(); return; } if(!b){ ref.insertAdjacentHTML("beforebegin","<div id='"+id+"' class='le-ss'></div>"); b=document.getElementById(id); } const h=leSemServHtml(tar); if(b.dataset.h!==h){ b.dataset.h=h; b.innerHTML=h; } });
+  const h3=vf.querySelector(".fech-form h3"); if(h3) h3.textContent=f&&!jaTem&&fechAlvo?"Fechamento de "+leDiaCurto(dDe(fechAlvo))+"/"+fechAlvo.slice(5,7):"Registrar Fechamento"; const o=f&&fechAlvo&&document.querySelector("#fechAlvoBox option[value='']"); if(o) o.remove(); }
+async function leEnviarPend(k){ if(fechAlvo===k){ fechAlvo=null; await desenharFechamento(); return; } if(!fechMes||iso(fechMes).slice(0,7)!==k.slice(0,7)){ const p=k.split("-"); fechMes=new Date(+p[0],+p[1]-1,1,12); await carregarFechamentos(); } fechAlvo=k; await desenharFechamento(); const fm=document.querySelector("#vFechamento .fech-form"); if(fm) fm.scrollIntoView({behavior:"smooth",block:"center"}); }
+// legenda do calendário: cada item é um dia em miniatura, igual ao desenhado
+const arrumarCalFech_LE=arrumarCalFech; arrumarCalFech=function(){ const r=arrumarCalFech_LE.apply(this,arguments); const cal=document.getElementById("fechCal"), leg=document.getElementById("fechLeg"); if(!cal||!leg) return r; const bs=[...cal.querySelectorAll("button")], tem=c=>bs.some(b=>b.classList.contains(c));
+  cal.querySelectorAll(".cab").forEach(x=>{ if(x.textContent==="SAB") x.textContent="SÁB"; }); bs.forEach(b=>{ b.classList.toggle("dia-hj",b.classList.contains("hj")); if(b.classList.contains("tem")) b.setAttribute("aria-label",b.getAttribute("aria-label").replace("Feito","Entregue")); });
+  const it=[["tem","✓","Entregue",tem("tem")],["pend","!","Pendente",tem("pend")],["fch","—","Sem serviço",tem("fch")],["hj dia-hj","","Hoje",tem("hj")],["","","Sem registro",bs.some(b=>!/\b(tem|pend|fch|fut|hj)\b/.test(b.className))]].filter(x=>x[3]);
+  leg.className="le-legcal"; leg.innerHTML=it.map(x=>"<span><i class='"+x[0]+"' aria-hidden='true'>"+x[1]+"</i>"+x[2]+"</span>").join(""); return r; };
+const arrumarPapelFech_LE=arrumarPapelFech; arrumarPapelFech=function(){ const r=arrumarPapelFech_LE.apply(this,arguments); try{ leSemServico(); }catch(e){ console.error(e); } return r; };
+const enviarFechamento_LE=enviarFechamento; enviarFechamento=async function(){ const r=await enviarFechamento_LE.apply(this,arguments); if(!fechNovas.termometros.length){ await leCarregarPend(true); leSemServico(); } return r; };
+const carregarRelatorios_LE=carregarRelatorios; carregarRelatorios=async function(){ const r=await carregarRelatorios_LE.apply(this,arguments); try{ leSemServico(); }catch(e){} return r; };
+// fileiras de dias: sempre o nome em cima e o número embaixo, todos do mesmo tamanho; hoje leva um traço vermelho
+function leDiasIguais(){ document.querySelectorAll("#pularDia button").forEach(b=>{ const t=document.createTreeWalker(b,4); while(t.nextNode()) if(/^\s*Sab\b/.test(t.currentNode.nodeValue)) t.currentNode.nodeValue=t.currentNode.nodeValue.replace("Sab","Sáb"); }); const hj=iso(new Date()), sig=i=>SIG[i]==="SAB"?"SÁB":SIG[i];
+  document.querySelectorAll("#diasTar button").forEach((b,i)=>{ const k=isoDiaSem(inicio,i), n=+k.slice(8); if(b.querySelector("small")) return; b.innerHTML=sig(i)+"<small>"+n+"</small>"; b.classList.toggle("dia-hj",k===hj); b.setAttribute("aria-label",DIAS[i]+", dia "+n+(k===hj?", hoje":"")); b.setAttribute("aria-pressed",String(b.classList.contains("ativo"))); });
+  document.querySelectorAll("#mtPlan .mt-dia").forEach(b=>{ const k=b.dataset.d, sm=b.querySelector("small"); if(!k||!sm) return; const i=idxDia(dDe(k)); b.firstChild.textContent=sig(i); sm.textContent=k.slice(8)+"/"+k.slice(5,7); b.classList.toggle("dia-hj",k===hj); b.setAttribute("aria-label",DIAS[i]+", "+sm.textContent+(k===hj?", hoje":"")); }); }
+const desenharTarefas_LE=desenharTarefas; desenharTarefas=function(){ const r=desenharTarefas_LE.apply(this,arguments); try{ leDiasIguais(); leArrumarTarefas(); leSemServico(); }catch(e){ console.error(e); } return r; };
 // Semana no celular: um dia por vez. Editando ou imprimindo, aparecem todos
 let leDia=-1, leSem="", lePrev=false;
 function leArrumarSemana(){ const k=iso(inicio), estaSem=iso(segunda(new Date()))===k; if(leSem!==k){ leSem=k; leDia=estaSem?idxDia(new Date()):0; }
@@ -4449,25 +4557,80 @@ function leArrumarSemana(){ const k=iso(inicio), estaSem=iso(segunda(new Date())
   ed.style.display=papel==="editor"&&!editando&&!semanaPassada(inicio)?"":"none";
   const pv=document.getElementById("previa2"), h3=pv&&pv.querySelector("h3"); if(h3&&!h3.dataset.le){ h3.dataset.le="1"; h3.setAttribute("role","button"); h3.tabIndex=0; const ab=()=>{ lePrev=!lePrev; pv.classList.toggle("le-aberta",lePrev); h3.setAttribute("aria-expanded",String(lePrev)); }; h3.onclick=ab; h3.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); ab(); } }; h3.setAttribute("aria-expanded",String(lePrev)); }
   if(pv) pv.classList.toggle("le-aberta",lePrev); leQuadro(); leEventos(); }
+// cor por turno, com a legenda colada na tabela (só entra na legenda o que aparece na semana)
+function leTipo(c){ const t=tipoC(c); return t==="especial"?"evento":t; }
+function leLegenda(s){ const u=new Set(); EQUIPE.forEach(p=>(s.pessoas[p.nome]||[]).forEach((c,i)=>{ if(trabalha(c)&&!s.fechado[i]) u.add(leTipo(c)); })); return "<div class='le-leg'>"+[["manha","Manhã"],["tarde","Tarde"],["evento","Evento"]].filter(x=>u.has(x[0])).map(x=>"<span><i class='tp-"+x[0]+"'></i>"+x[1]+"</span>").join("")+"<span>Hora = entrada</span></div>"; }
+// Editar por texto: o assistente só abre quando a pessoa pede
+let assAberto=false;
+function leAssistente(){ const a=document.getElementById("assistente"); if(!a) return; if(!editando) assAberto=false; let b=document.getElementById("leAssBt"); if(!b){ a.insertAdjacentHTML("beforebegin","<button class='btn linha so-tela' id='leAssBt' aria-controls='assistente' onclick='assAberto=!assAberto;leAssistente();if(assAberto) document.getElementById(\"assTexto\").focus()'></button>"); b=document.getElementById("leAssBt"); }
+  b.style.display=editando&&papel==="editor"?"":"none"; b.textContent=assAberto?"Fechar a edição por texto":"Editar por texto"; b.setAttribute("aria-expanded",String(assAberto)); a.classList.toggle("ass-fechado",!assAberto);
+  const l=document.querySelector("#vSemana > .legenda"), q=document.querySelector("#vSemana > .quadro"); if(VISUAL==="C"&&l&&q&&l.nextElementSibling!==q) q.before(l); }
+const abrirAssistente_LE=abrirAssistente; abrirAssistente=function(){ assAberto=true; const r=abrirAssistente_LE.apply(this,arguments); if(editando){ assAberto=true; leAssistente(); } return r; };
+// Minha: abre no próximo turno; dias passados recolhidos; quem já é reconhecido pelo login não escolhe nome
+let mnPass=false, mnEquipe=false;
+function mnProximo(nome){ const t=proximoTurno(nome); if(t.nada) return "<div class='le-prox'><small>Próximo turno</small><b>Ainda não definido</b></div>"; const x=horClaro(t.c), inf=[x.iv?"Intervalo das "+esc(x.iv.replace("intervalo ","")):"",t.c.s?esc(leSetor(t.c.s)):""].filter(Boolean).join(" · ");
+  return "<div class='le-prox'><small>"+(t.agora?"Você está no turno agora":"Próximo turno")+"</small><b>"+(t.agora?"":t.d===0?"hoje · ":leDiaCurto(t.dia,t.d)+" · ")+hBonita(x.h)+"</b></div>"+(inf?"<div class='le-inf'>"+inf+"</div>":""); }
+function leMinha(){ const v=document.getElementById("vMinha"), lista=document.getElementById("listaMinha"), topo=v&&v.querySelector(".minha-topo"); if(!v||!lista||!topo) return;
+  const meu=daEquipeNome(meuNome), quem=(meu&&meu.nome)||localStorage.getItem("testeAP_quem")||"";
+  topo.style.display=meu?"none":""; topo.querySelector("span").textContent=quem?"Ver a escala de":"De quem é a escala?"; const s1=document.querySelector("#quem option[value='']"); if(s1) s1.textContent="Escolha o nome";
+  if(VISUAL==="C"){ let b=document.getElementById("mnProx"); if(!b){ v.querySelector("h2").insertAdjacentHTML("afterend","<div id='mnProx'></div>"); b=document.getElementById("mnProx"); }
+    const h=quem?mnProximo(quem):""; if(b.innerHTML!==h) b.innerHTML=h; v.querySelector("h2").firstChild.textContent=quem&&!meu?"Escala de "+quem:"Minha Escala";
+    if(quem&&!meu){ if(v.lastElementChild!==topo) v.appendChild(topo); topo.classList.add("no-fim"); } else { topo.classList.remove("no-fim"); if(b.nextElementSibling!==topo) b.after(topo); } }
+  // selo do dia vai para a linha de baixo, em toda a largura
+  const it=[...lista.querySelectorAll(".item")], hj=iso(new Date()); let n=0;
+  it.forEach((x,i)=>{ const sl=x.querySelector(".d .selo-esp"); if(sl){ x.querySelectorAll(":scope > .selo-esp").forEach(y=>y.remove()); x.appendChild(sl); } const d=new Date(inicio); d.setDate(d.getDate()+i); const ps=iso(d)<hj; x.classList.toggle("mn-pass",ps); if(ps) n++; });
+  let bt=document.getElementById("mnPassBt"); if(!bt){ lista.insertAdjacentHTML("beforebegin","<button class='lnk so-tela' id='mnPassBt' onclick='mnPass=!mnPass;leMinha()'></button>"); bt=document.getElementById("mnPassBt"); }
+  const rec=n>0&&n<7; bt.style.display=rec?"":"none"; bt.textContent=mnPass?"Esconder os dias que já passaram":"Ver os dias que já passaram ("+n+")"; bt.setAttribute("aria-expanded",String(mnPass)); lista.classList.toggle("mn-rec",rec&&!mnPass);
+  leMinhaEquipe(); }
+// a parte da equipe toda, dentro de Minha, fica atrás de um botão
+function leMinhaEquipe(){ const pl=document.getElementById("mtPlan"), eq=pl&&[...pl.querySelectorAll(":scope > .mt-eq")].pop(); if(!eq||!eq.querySelector(".mt-p")) return; if(!pl.querySelector(".mn-eqb")) eq.insertAdjacentHTML("beforebegin","<button class='lnk mn-eqb so-tela' onclick='event.stopPropagation();mnEquipe=!mnEquipe;leMinhaEquipe()'></button>");
+  const b=pl.querySelector(".mn-eqb"); b.textContent=mnEquipe?"Esconder o andamento da equipe":"Ver o andamento da equipe"; b.setAttribute("aria-expanded",String(mnEquipe)); eq.style.display=mnEquipe?"":"none"; }
+const desenharPlanilha_LE=desenharPlanilha; desenharPlanilha=function(){ const r=desenharPlanilha_LE.apply(this,arguments); try{ leMinhaEquipe(); leDiasIguais(); }catch(e){ console.error(e); } return r; };
 // Opção C: a semana inteira numa tabela, como no quadro da parede. Tocar num dia mostra os horários completos embaixo
 function leQuadro(){ if(VISUAL!=="C") return; const cs=document.getElementById("cards"); if(!cs) return; let q=document.getElementById("leQuadro");
   if(!q){ cs.insertAdjacentHTML("beforebegin","<div id='leQuadro' class='le-quadro so-tela'></div>"); q=document.getElementById("leQuadro"); }
   q.style.display=editando||cs.style.display==="none"?"none":""; if(editando) return; const s=carregar(inicio), eu=quemSouEu(), hj=iso(new Date());
-  const cel=c=>trabalha(c)?"<b>"+hBR(min(c.h))+"</b>":c==="DSR"?"Folga":c==="FERIADO"?"Feriado":c==="AUSENTE"?"Ausente":"—";
-  q.innerHTML="<table><thead><tr><th><span class='sr'>Dia</span></th>"+EQUIPE.map(p=>"<th"+(p.nome===eu?" class='eu'":"")+">"+esc(p.nome)+"</th>").join("")+"</tr></thead><tbody>"+DIAS.map((d,i)=>{ const dt=new Date(inicio); dt.setDate(dt.getDate()+i); const k=iso(dt), comp=ehCompensatoria(k);
-    return "<tr class='"+(k===hj?"hj ":"")+(i===leDia?"sel":"")+"' onclick='irDia("+i+");leVerDia()'><th scope='row'><button aria-label='Ver "+d+"'>"+["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][i]+"<small>"+dmBR(k)+"</small></button></th>"
-      +(s.fechado[i]?"<td colspan='"+EQUIPE.length+"'>Clube fechado: "+esc(s.fechado[i])+"</td>":EQUIPE.map(p=>{ const c=(s.pessoas[p.nome]||[])[i]; return "<td"+(p.nome===eu?" class='eu'":"")+">"+(comp&&c==="FERIADO"?"Folga":cel(c))+"</td>"; }).join(""))+"</tr>"; }).join("")+"</tbody></table><p>O número é a hora de entrada. Toque num dia para ver a saída, o intervalo e o setor.</p>"; }
+  const cel=c=>trabalha(c)?"<b class='tp-"+leTipo(c)+"'>"+hBR(min(c.h))+"</b>":c==="DSR"?"Folga":c==="FERIADO"?"Feriado":c==="AUSENTE"?"Ausente":"—";
+  q.innerHTML=leLegenda(s)+"<table><thead><tr><th><span class='sr'>Dia</span></th>"+EQUIPE.map(p=>"<th"+(p.nome===eu?" class='eu'":"")+">"+esc(p.nome)+"</th>").join("")+"</tr></thead><tbody>"+DIAS.map((d,i)=>{ const dt=new Date(inicio); dt.setDate(dt.getDate()+i); const k=iso(dt), comp=ehCompensatoria(k);
+    return "<tr class='"+(k===hj?"hj ":k<hj?"pas ":"")+(i===leDia?"sel":"")+"' onclick='irDia("+i+");leVerDia()'><th scope='row'><button aria-label='Ver "+d+"'>"+["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"][i]+"<small>"+dmBR(k)+"</small></button></th>"
+      +(s.fechado[i]?"<td colspan='"+EQUIPE.length+"'>Clube fechado: "+esc(s.fechado[i])+"</td>":EQUIPE.map(p=>{ const c=(s.pessoas[p.nome]||[])[i]; return "<td"+(p.nome===eu?" class='eu'":"")+">"+(comp&&c==="FERIADO"?"Folga":cel(c))+"</td>"; }).join(""))+"</tr>"; }).join("")+"</tbody></table><p>Toque num dia para ver a saída, o intervalo e o setor.</p>"; }
 function leVerDia(){ const c=document.querySelector("#cards .dia-sel"); if(c&&c.offsetHeight) c.scrollIntoView({behavior:"smooth",block:"nearest"}); }
 const irDia_LE=irDia; irDia=function(i){ if(editando) return irDia_LE.apply(this,arguments); leDia=i; leArrumarSemana(); };
-const desenhar_LE=desenhar; desenhar=function(){ const r=desenhar_LE.apply(this,arguments); try{ document.body.classList.toggle("editando",editando); clarearHorarios(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
-const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,arguments); try{ leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
+// Barra da edição: aparece em todas as abas enquanto a escala está sendo editada (só coordenação)
+let edPergunta=false;
+function edMudancas(){ return Object.keys(fotos).reduce((n,k)=>n+difSemana(fotos[k],carregar(semanaDe(k))).length,0); }
+function edBarra(){ let b=document.getElementById("edBarra"); const on=editando&&papel==="editor"&&entrou; document.body.classList.toggle("com-barra",on);
+  if(!on){ edPergunta=false; if(b) b.remove(); return; }
+  if(!b){ document.body.insertAdjacentHTML("beforeend","<div id='edBarra' class='so-tela' role='region' aria-label='Edição da escala'><div class='ed-in'><p role='status'></p><div class='ed-bts'><button class='btn linha' id='edNao'></button><button class='btn cheio' id='edSim'></button></div></div></div>"); b=document.getElementById("edBarra"); }
+  const n=edPergunta?edMudancas():0; if(!n) edPergunta=false;
+  const p=b.querySelector("p"), nao=document.getElementById("edNao"), sim=document.getElementById("edSim");
+  const t=edPergunta?"<b>Descartar "+(n===1?"1 mudança":n+" mudanças")+"?</b> A escala volta a ser a que a equipe vê.":aba==="tarefas"?"<b>Editando a escala.</b> As tarefas daqui valem na hora.":"<b>Editando</b> · a equipe ainda não vê";
+  if(p.dataset.t!==t){ p.dataset.t=t; p.innerHTML=t; }
+  b.classList.toggle("pergunta",edPergunta); nao.textContent=edPergunta?"Continuar editando":"Cancelar"; sim.textContent=edPergunta?"Descartar":"Concluir e publicar";
+  nao.onclick=edPergunta?()=>{ edPergunta=false; edBarra(); }:edCancelar; sim.onclick=edPergunta?edDescartar:edConcluir; }
+async function edConcluir(){ if(aba!=="semana") verAba("semana"); await alternarEdicao(); if(!editando){ edLimparAssistente(); window.scrollTo(0,0); } }
+function edCancelar(){ if(edMudancas()){ edPergunta=true; edBarra(); } else edDescartar(); }
+// a prévia e o Desfazer do assistente não podem sobrar fora da edição: ali eles publicariam na hora
+function edLimparAssistente(){ pendentes=[]; desfazerUltimo=null; const r=document.getElementById("assResp"), t=document.getElementById("assTexto"); if(r) r.innerHTML=""; if(t) t.value=""; }
+// Cancelar: devolve as semanas mexidas ao que eram e sai. Nada vai para o banco, então ninguém precisa dar ciente de novo
+function edDescartar(){ if(!editando) return; let noBanco=[]; try{ noBanco=JSON.parse(localStorage.getItem("testeAP_semanasDB")||"[]"); }catch(e){}
+  const naFila=filaNet().filter(x=>x.t==="escala").map(x=>x.semana);
+  Object.keys(fotos).forEach(k=>{ if(noBanco.indexOf(k)<0&&naFila.indexOf(k)<0) localStorage.removeItem(chave(semanaDe(k))); /* semana que nunca foi publicada volta a não existir */ else salvarAparelho(semanaDe(k),fotos[k]); });
+  edCancel++; edPergunta=false; fotos={}; baseEd={}; ausPend=[]; guardarAusPend(); edLimparAssistente(); editando=false; limparRascunho(); desenhar();
+  const txt="Edição cancelada. A escala continua como estava."; if(aba==="semana"){ document.getElementById("avisoModo").textContent=txt; window.scrollTo(0,0); } else mostrarToast(txt);
+  const n=edCancel; baixarEscalas().then(()=>{ if(!editando&&n===edCancel){ desenhar(); if(aba==="semana") document.getElementById("avisoModo").textContent=txt; } }).catch(()=>{}); }
+const desenhar_LE=desenhar; desenhar=function(){ const r=desenhar_LE.apply(this,arguments); try{ document.body.classList.toggle("editando",editando); clarearHorarios(); leAssistente(); leMinha(); leDiasIguais(); leSiglas(); leAjuda(); atualizarSinoNum(); leSemServico(); leCarregarPend(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); edBarra(); }catch(e){ console.error(e); } return r; };
+const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,arguments); try{ leAssistente(); leMinha(); leDiasIguais(); leSiglas(); leAjuda(); atualizarSinoNum(); leSemServico(); leCarregarPend(); leArrumarSemana(); leArrumarTarefas(); if(aba==="hoje") leArrumarHoje(); edBarra(); }catch(e){ console.error(e); } return r; };
 (function(){ const st=document.createElement("style"); st.textContent=`
 @media screen{
   :root{--fundo:#fff;--linha:#e1e6ef;--sombra:none;--raio:10px;--azulc:#eef4fb;--vermelho:#c8101a}
   header{background:#fff;color:var(--texto);box-shadow:none;border-bottom:1px solid var(--linha)} header::after{display:none}
   .logo-ap{width:42px;height:42px;box-shadow:none} .topo .marca{font-size:15px;font-weight:700;line-height:1.2} .topo .marca small{color:var(--cinza);font-weight:400;margin-top:1px}
   .quem-sou{color:var(--texto)} .circ{width:44px;height:44px;background:#fff;border:1.5px solid #cfd7e6;color:var(--texto)} #btnSino{border-color:transparent} .circ .pt{border-color:#fff}
-  #btnEditar{background:var(--azul);color:#fff;border-radius:10px;min-height:44px} body.editor:not(.editando) #btnEditar{display:none}
+  body #btnEditar{display:none!important} /* editar fica na Semana; concluir e cancelar ficam na barra */
+  #edBarra{position:fixed;left:0;right:0;bottom:0;z-index:19;background:#fff;border-top:1px solid var(--linha);box-shadow:0 -8px 24px #00142e1f} .ed-in{max-width:1180px;margin:auto;padding:12px 20px 14px;box-sizing:border-box}
+  #edBarra p{margin:0 0 10px;font-size:15px;line-height:1.35;color:#5c4200;background:#fff7e3;border-radius:8px;padding:8px 12px} .ed-bts{display:grid;grid-template-columns:1fr 1.6fr;gap:10px} .pergunta .ed-bts{grid-template-columns:1fr 1fr} .ed-bts .btn{min-height:50px;font-size:15.5px;padding:6px 10px;margin:0}
+  body.com-barra main{padding-bottom:250px} body.com-barra :is(#toast,#toastAcao){bottom:210px}
   .natal{background:#fff;color:var(--texto);border:0;border-left:4px solid #ff131d;border-radius:0;box-shadow:none;padding:4px 48px 4px 14px} .natal .fechar-natal{color:var(--cinza);background:none}
   .bloco,.card,.fech-form,.fech-item,.relat,.previa-dia,.lista-minha .item,.tar-card,.pessoa,.fech-status,.hf-box,.cfg-lista{box-shadow:none;border:0;border-top:1px solid var(--linha);border-radius:0;padding-left:0;padding-right:0;background:#fff}
   .bloco h3,.tm-box h3,.rel-box h3,.fech-form h3,.fech-st-t{color:var(--texto);font-size:18px}
@@ -4480,6 +4643,7 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   #chegBox .cheg{border:0;padding:0;margin:0 0 18px} #chegBox .cheg .btn.cheio{width:100%;min-height:52px;font-size:17px;margin:0} #chegBox .btn+.cheg-obs{text-align:center} #chegBox .cheg-obs{font-size:14px;margin-top:8px} #intBox .cheg{padding:14px 0}
   .atalhos{display:block;margin:0} .le-lin{display:flex;width:100%;min-height:64px;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:0;border-top:1px solid var(--linha);padding:12px 0;text-align:left;font:inherit;color:var(--texto);cursor:pointer}
   .le-lin b{display:block;font-size:16.5px;font-weight:700} .le-lin small{font-size:14.5px;color:var(--cinza)} .le-lin em{font-style:normal;color:#a3141c} .le-lin i{font-style:normal;font-size:24px;color:#8b96ab} .le-lin[aria-expanded=true] i{transform:rotate(90deg)}
+  #vHoje.le-semsv :is(#painelVivo .pv-tot,#painelVivo .pv-fech,#hojeConteudo>.sub,#hojeConteudo>.pessoas,#hojeConteudo>.pessoa){display:none!important}
   #vHoje.le-fechada #painelVivo,#vHoje.le-fechada #hojeConteudo>.sub,#vHoje.le-fechada #hojeConteudo>.pessoas,#vHoje.le-fechada #hojeConteudo>.pessoa{display:none!important}
   .pv-vivo{border-top:1px solid var(--linha)} .pv-p1 b{font-size:16.5px;font-weight:700} .pv-p1 span{font-size:15px;font-weight:700;color:var(--texto)} .pv-fech{background:none;padding:8px 0;font-size:14px} .pv-falta{color:var(--cinza)} .pv-st{font-size:14px} .le-det summary{min-height:44px;display:flex;align-items:center;color:var(--azul);font-weight:700;font-size:14px;cursor:pointer}
   .sub{font-size:18px} .pessoa{box-shadow:none} .pessoas{gap:0} .pessoa .av{display:none} .selo{background:none!important;padding:0} .card .lin,.tc-lin{padding-left:0;padding-right:0}
@@ -4514,25 +4678,31 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   /* cabeçalho */
   .visual-c header{background:var(--marinho);color:#fff;border:0} .visual-c .logo-ap{width:40px;height:40px} .visual-c .topo .marca{font-size:15px;letter-spacing:.1px} .visual-c .topo .marca small{color:#b9cce6;font-size:13px} .visual-c .quem-sou{color:#fff}
   .visual-c .circ{background:none;color:#fff;border:1px solid #ffffff55;width:40px;height:40px;font-size:13px} .visual-c #btnSino{border-color:transparent} .visual-c #btnSino svg{width:23px;height:23px;stroke-width:1.6} .visual-c .circ .pt{border-color:var(--marinho)} .visual-c .circ::after{content:"";position:absolute;inset:-4px}
-  .visual-c #btnEditar{background:#fff;color:var(--marinho)}
   /* faixa azul de ponta a ponta */
   .visual-c main{padding-top:0}
-  .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa,#vSemana>.semana,#vTarefas>.semana,main>section>h2:not(.tit-imp)){background:var(--marinho);color:#fff;box-shadow:0 0 0 100vmax var(--marinho);clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#cardTurno,#chegBox,#leFaixa,#vTarefas>.semana){margin-top:-1px}
+  .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa,#mnProx,#vSemana>.semana,#vTarefas>.semana,main>section>h2:not(.tit-imp)){background:var(--marinho);color:#fff;box-shadow:0 0 0 100vmax var(--marinho);clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#cardTurno,#chegBox,#leFaixa,#vTarefas>.semana){margin-top:-1px}
   .visual-c #vHoje>.ola-hoje{padding:14px 0 18px;flex-direction:column} .visual-c .ola-hoje .ola{font-size:24px;font-weight:700;letter-spacing:-.2px} .visual-c .data-hoje{color:#b9cce6} .visual-c .data-hoje>*{font-size:15px} .visual-c .data-hoje .selo-esp{display:none}
   .visual-c .card-turno{background:none;border:0;border-top:1px solid #ffffff26;border-radius:0;padding:16px 0 4px;margin:0;color:#fff} .visual-c :is(.le-rot,.le-inf){color:#c9d9ee;font-size:15px;font-weight:600} .visual-c .le-inf{font-weight:400}
   .visual-c .le-hora{font:800 clamp(36px,11.6vw,50px)/1.1 Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-1.2px;margin:4px 0 10px} .visual-c .le-hora span{font-size:.5em;font-weight:500;letter-spacing:0;color:#c9d9ee}
   .visual-c .le-tri{position:relative;height:6px;margin:4px 0 12px} .visual-c .le-tri u{position:absolute;top:0;bottom:0;left:0;background:#ffffff;border-radius:3px;opacity:.9} .visual-c .le-tri s{position:absolute;top:-5px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--verm);box-shadow:0 0 0 2px var(--marinho)}
   .visual-c #chegBox .cheg{background:none;color:#fff;margin:0;padding:14px 0 0} .visual-c #chegBox .btn.cheio{background:#fff;color:var(--marinho);font-weight:800;min-height:52px} .visual-c #chegBox .cheg-obs{color:#b9cce6;font-size:13.5px} .visual-c #chegBox .chg.pres{background:#ffffff1f;color:#fff}
   .visual-c #leFaixa{height:24px;position:relative} .visual-c main>section>h2:not(.tit-imp){padding:14px 0 20px;margin-bottom:18px!important;position:relative;font-size:26px;letter-spacing:-.3px;display:flex;align-items:center;justify-content:space-between} .visual-c #vTarefas>h2:not(.tit-imp){margin-bottom:0!important;padding-bottom:6px}
-  .visual-c :is(#leFaixa,#vSemana>.semana,#vTarefas>.semana,main>section:not(#vTarefas)>h2:not(.tit-imp))::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:4px;background:linear-gradient(90deg,#1a6fc9 50%,var(--verm) 50%)}
+  .visual-c :is(#leFaixa,#vSemana>.semana,#vTarefas>.semana,#mnProx,main>section:not(#vTarefas,#vMinha)>h2:not(.tit-imp))::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:4px;background:linear-gradient(90deg,#1a6fc9 50%,var(--verm) 50%)}
   .visual-c :is(#vSemana,#vTarefas)>.semana{padding:4px 0 14px;position:relative;justify-content:space-between} .visual-c #vTarefas>.semana{margin-bottom:18px} .visual-c :is(#vSemana,#vTarefas)>.semana .seta{background:none;color:#fff} .visual-c #vSemana>.semana b,.visual-c #vTarefas>.semana b{font-weight:700}
   .visual-c .aj-q{margin:0;width:44px;height:44px;background:none;color:#fff;border:1px solid #ffffff55;font:700 17px Nunito,sans-serif}
   /* mensagem do dia e avisos: cada um com a sua cor, sempre fora da faixa azul */
-  .visual-c #avisoNatal{background:#fdeff0;color:#4a1518;border:0;border-radius:12px;margin:18px 0 6px;padding:14px 52px 14px 16px;box-shadow:none} .visual-c #avisoNatal b{color:#b30f18;font:700 17px Raleway,sans-serif;letter-spacing:0} .visual-c #avisoNatal span{font-size:15px;margin-top:2px;opacity:1} .visual-c #avisoNatal .fechar-natal{color:#b30f18;background:none;top:6px;right:4px}
+  .visual-c #avisoNatal{background:#fff;color:var(--texto);border:1px solid #ecd5d7;border-radius:10px;margin:14px 0 4px;padding:0 44px 0 56px;min-height:44px;box-shadow:none;overflow:hidden;position:relative;text-align:left} .visual-c #avisoNatal b{display:inline-block;color:#c0101b;font:800 16.5px/44px Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-.2px} .visual-c #avisoNatal span{display:none} .visual-c #avisoNatal.aberta span{display:block;font-size:15px;line-height:1.45;padding:0 0 12px;opacity:1;color:#3a475c}
+  .le-ler{display:none} .visual-c .le-ler{display:inline-block;background:none;border:0;color:var(--azul);font:700 14.5px Nunito,sans-serif;min-height:44px;padding:0 12px;cursor:pointer} .le-ler i{font-style:normal}
+  .le-selo{display:none} .visual-c .le-selo{display:block;position:absolute;left:0;top:0;width:44px;height:100%;background:#c0101b} .visual-c #avisoNatal .fechar-natal{color:#7b8698;background:none;top:0;right:0;border-radius:0;display:flex;align-items:center;justify-content:center} .visual-c .fechar-natal svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .visual-c :is(.aviso-offline,.ciente,.nao-pub,.fech-hoje.falta,.faixa-previa,.a2-ban,.sugest,.pv-avisos){background:#fff7e3;color:#5c4200;border:0;border-radius:12px;padding:14px 16px;font-weight:400;font-size:15px;line-height:1.45;margin-top:14px} .visual-c .aviso-offline.conflito{background:#fdeff0;color:#8f1219} .visual-c .fech-hoje.ok,.visual-c .da-ok{background:#e9f6ee;color:#14532d;border:0;border-radius:12px}
+  .visual-c #avisoModo:not(:empty){margin-top:16px}
+  .visual-c .le-est{font:800 clamp(30px,8.9vw,42px)/1.12 Raleway,sans-serif;letter-spacing:-.8px;margin:0 0 14px;color:#fff} .visual-c .le-est span{display:block;font:600 15px/1.4 Nunito,sans-serif;letter-spacing:0;color:#c9d9ee;margin-top:4px}
+  .visual-c .le-prox small{display:block;font-size:15px;color:#c9d9ee;font-weight:600} .visual-c .le-prox b{display:block;font:700 clamp(20px,5.9vw,24px)/1.3 Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-.3px;margin:2px 0 6px} .visual-c .le-prox b span{font-weight:500;color:#c9d9ee;font-size:.85em} .visual-c .le-dep{margin-top:6px;font-size:15px;font-weight:700;color:#fff}
+  .ev-s{display:none} .ev-pass{display:none!important} .ev-todos .ev-pass{display:flex!important;opacity:.75} .le-evn{margin:0;font-size:15px;color:var(--cinza)} .le-evp.lnk{padding-left:0}
   /* lista do Hoje */
   .visual-c .atalhos{margin-top:4px} .visual-c .atalhos .le-lin{min-height:72px;padding:13px 0;gap:14px;justify-content:flex-start;transition:background-color .15s} .visual-c .atalhos .le-lin:first-child{border-top:0} .visual-c .le-lin:active{background:#f4f7fb} .visual-c .le-lin>span{flex:1} .visual-c .le-lin b{font-size:16.5px;letter-spacing:-.1px} .visual-c .le-lin small{font-size:14.5px;line-height:1.35}
   .visual-c .le-ic{color:var(--azul)!important;display:flex} .visual-c .le-ic svg{width:24px;height:24px;stroke-width:1.6} .visual-c .le-num{font:700 20px Raleway,sans-serif;font-feature-settings:"lnum";color:var(--tinta);white-space:nowrap} .visual-c .le-lin i{font-size:22px;color:#9aa6ba;margin-left:-4px}
+  .visual-c .atalhos .le-ref{min-height:56px;padding:8px 0} .visual-c .le-ref b{font-size:15.5px;font-weight:600} .visual-c .le-ref small{font-size:14px} .visual-c .le-ref .le-ic{color:#66738a!important;width:24px;justify-content:center} .visual-c .le-ref .le-ic svg{width:20px;height:20px} .visual-c .le-ref .le-num{font-size:16px;font-weight:600;color:var(--cinza)}
   .visual-c #vHoje .acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px} .visual-c #vHoje .acoes .btn{padding:10px 8px;font-size:14.5px} .visual-c .btn.zap{color:#0b7a40;border:1px solid #b9c7dd}
   .visual-c :is(.bloco h3,.tm-box h3,.rel-box h3,.fech-form h3){font-size:19px;letter-spacing:-.2px} .visual-c .bloco{margin-top:10px;padding-top:20px} .visual-c #hojeConteudo>.bloco:first-child{margin-top:0}
   .visual-c .le-ev{list-style:none;padding:0;margin:0} .visual-c .le-ev li{display:flex;gap:16px;align-items:flex-start;padding:10px 0;margin:0} .visual-c .le-ev time{width:46px;flex:none;font-size:13.5px;color:var(--cinza);line-height:1.3} .visual-c .le-ev time b{display:block;font-size:15.5px;color:var(--azul);font-weight:800} .visual-c .le-ev li>span b{display:block;font-weight:700;font-size:16px;line-height:1.35} .visual-c .le-ev small{font-size:14.5px;color:var(--cinza)}
@@ -4540,9 +4710,35 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   /* selos discretos */
   .visual-c .selo-esp{background:#eef3fa;color:#1c3a66;border:0;border-radius:6px;padding:4px 8px;font-weight:600;font-size:13px;line-height:1.35;margin:4px 0 0} .visual-c .dia-trab{background:none;color:var(--cinza);padding:0;font-size:15px}
   .visual-c .lista-minha .aus-av{font:700 14.5px Nunito,sans-serif;color:var(--azul);text-decoration:none} .visual-c .lista-minha .item.hoje{border-left:0!important;padding-left:0;position:relative} .visual-c .lista-minha .item.hoje::before{content:"";position:absolute;left:-20px;top:0;bottom:0;width:5px;background:var(--verm)}
+  .visual-c #vMinha>h2:not(.tit-imp){margin-bottom:0!important;padding-bottom:6px} .visual-c #mnProx{position:relative;margin-top:-1px;padding:4px 0 22px} .visual-c #mnProx+.minha-topo{margin-top:18px} .visual-c #vMinha>.semana{margin-top:12px} #vMinha>.risco{display:none}
+  .mn-rec .mn-pass{display:none!important} .visual-c .lista-minha .item{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:0;padding:14px 0;min-height:0;align-items:start} .visual-c .lista-minha .item .d{max-width:none;grid-column:1;grid-row:1} .visual-c .lista-minha .item .cel{grid-column:2;grid-row:1;min-width:0} .visual-c .lista-minha .item .aus-av{order:2;grid-column:1/-1;justify-self:start;margin:0 0 -10px!important} .visual-c .lista-minha .item>.selo-esp{order:1;grid-column:1/-1;justify-self:start;margin:8px 0 0} .visual-c .lista-minha .fp{text-align:right}
+  .visual-c .minha-topo.no-fim{border-top:1px solid var(--linha);padding-top:16px;margin-top:20px} .lnk#mnPassBt,.lnk.mn-eqb{display:block;padding-left:0;text-align:left}
+  #relBox th{color:#fff}
+  #vTarefas.hoje-sem #tarMinhas,#vTarefas.dia-sem :is(#tarFiltro,#cardsTar,.quadro-tar,#tarStatus,#tarDiaInfo .tar-info),#vFechamento.hoje-sem :is(#diaTrabFech,#fechHoje,#fechStatus),#vFechamento.hoje-sem:not(.pend-aberta) .fech-form{display:none!important} #vTarefas.dia-sem #tarDiaInfo .da-alerta{background:none;color:#4a5468;padding:14px 0;margin:0;border:0;font-size:15px}
+  #diasTar button small{display:block;font:800 17px/1.2 Nunito,sans-serif;color:inherit} .dia-hj{position:relative} .dia-hj::after{content:"";position:absolute;left:50%;bottom:-7px;width:18px;height:3px;margin-left:-9px;border-radius:2px;background:#ff131d} #mtPlan .mt-dia{min-width:62px} #diasTar button{min-width:60px}
+  #cfgEquipe .eq-lin{flex-wrap:wrap} .eq-mais{flex:none;width:44px;height:44px;border:0;background:none;border-radius:50%;display:flex;align-items:center;justify-content:center;gap:4px;cursor:pointer} .eq-mais i{width:4.5px;height:4.5px;border-radius:50%;background:#4a5468} .eq-mais[aria-expanded=true]{background:#e9eef7} .eq-pn{scroll-margin:90px 0 110px;flex:0 0 100%;box-sizing:border-box;border-left:3px solid #c0101b;padding:4px 0 4px 14px;margin:4px 0 12px} .eq-pn b{font-size:16px} .eq-pn ul{margin:6px 0 12px;padding-left:18px;font-size:14.5px;font-weight:400;line-height:1.45;color:#3a4256} .eq-pb{display:flex;flex-wrap:wrap;gap:10px} #cfgEquipe .eq-pb .btn{flex:1 1 130px;min-height:44px;font-size:15px;margin:0;white-space:normal} #cfgEquipe .eq-des{background:#c0101b;color:#fff;border:0}
+  .le-legcal{display:flex;flex-wrap:wrap;gap:10px 18px;margin:16px 0 20px;font-size:14.5px;color:#3a4256} .le-legcal span{display:inline-flex;align-items:center;gap:8px} .le-legcal i{position:relative;width:26px;height:26px;border-radius:7px;background:#f5f7fb;display:inline-flex;align-items:center;justify-content:center;font:800 14px/1 Nunito,sans-serif;color:#4a5368} .le-legcal i.tem{background:#e9f6ee;color:#1a7f45} .le-legcal i.pend{background:#fdeff0;color:#b3261e} .le-legcal i.dia-hj::after{bottom:3px;width:14px;margin-left:-7px}
+  .visual-c #fechCal button.hj{box-shadow:none;color:var(--texto);font-weight:800} .cal button.dia-hj::after{content:""!important;top:auto;right:auto;bottom:3px} .cal button.dia-hj .cm{margin-bottom:5px}
+  #mtPlan .mt-prox{border-left-color:var(--azul)} #mtPlan .mt-prox-t{color:var(--azul)} .mt-ok:focus-visible{outline-color:var(--azul)} .tag-chefia{color:#33507a!important}
+  body:not(.editando) :is(#cards,#listaMinha) .cel:is(.dsr,.feriado) .hor{font-size:15.5px;font-weight:600;color:var(--cinza)}
+  /* leitura no turno: letra de 14px no mínimo, cinza mais escuro e toque de 44px */
+  @media screen{ :root{--cinza:#4f5c73} :is(#avisoModo,.sug-sub,.btn.mini,.login-form .ou,.ver-senha,#tabela .cel>.set,#tabela .cel>.hor,.editando .cel>.hor,#cfgAvisosSub b,#cfgEspaco,#cfgEspaco b,#cfgEquipeCorpo .eq-nota,#cfgEquipeCorpo .eq-lin small,#cientesPainel>div,#hfForm label,#hfForm p,.hf-chip,#legMinha,#legSemana,#legMinha b,#legSemana b,#relBox .rel-sub,#relBox .rel-sub b,#relBox .rel-st small,#tarDiaInfo .tar-info,#tarDiaInfo .tar-info b,#tarDiaInfo small,#tarStatus,.cfg-it small,.mt-cl,.cel>.fp,.conta-quem small,#fechFalta,.fech-just-l,.selo-esp,.le-det small,.mt-an small,#mtPlan small,#mtPlan .mt-ch,.mt-dia small,#mtPlan .mt-prox-t,#mtPlan .mt-res div,#mtPlan .mt-res summary,.pessoa .selo,.pessoa .h,.pv-n,.pv-st,.pv-cab small,.sec-tit,.tag-chefia,.sub>span,.tc-hor,.tar-card small,.tc-cab small,.le-quadro small,.le-quadro thead th,.le-quadro td,time,.sug-acao,.dia-trab,td.folgas,.dia small){font-size:14px!important}
+  .le-quadro small,.mt-an small,.pv-cab small,.tar-card small{color:#4f5c73!important} .visual-c .circ{width:44px;height:44px;font-size:14px} .visual-c .circ .pt{font-size:13px;min-width:20px;height:20px;border-radius:10px;background:#d3111f}
+  .mt-res summary,#cfgAvisos>summary,#cfgEquipe>summary{min-height:44px;box-sizing:border-box} .eq-form .eq-chk{min-height:44px} .ver-senha{min-height:44px;min-width:44px} .ss-lin .lnk{min-width:44px} #eventos input,#vSemana .cel input,#vSemana .lin>input{min-height:44px;box-sizing:border-box} .tag-hoje,#tabTar th{font-size:13px!important} .le-quadro th :is(button,small){opacity:1!important} }
+  .le-sig{font-size:14px;line-height:1.5;color:var(--cinza);margin:12px 0 0} .le-fechada #legHoje,.le-semsv #legHoje{display:none}
+  .sino-painel .sp-top{font:800 20px Raleway,sans-serif;z-index:1} .sp-h{font:700 16px Raleway,sans-serif;margin:0;padding:14px 16px 6px;color:var(--texto);text-transform:none;letter-spacing:0} .sp-h em{font:800 14px/22px Nunito,sans-serif;display:inline-block;min-width:22px;padding:0 5px;box-sizing:border-box;border-radius:11px;background:#d3111f;color:#fff;text-align:center;margin-left:4px} .sp-al{display:flex;align-items:center;gap:12px;padding:12px 16px;border-top:1px solid var(--linha)} .sp-al>div{flex:1;min-width:0} .sp-al b{font-size:15.5px;line-height:1.3;display:block} .sp-al small{display:block;font-size:14px;color:var(--cinza);margin-top:2px} .sp-al .btn{flex:none;width:auto;margin:0;padding:0 14px;min-height:44px;font-size:14.5px;white-space:nowrap} .sp-al .ic svg,.sino-painel li .ic svg{width:21px;height:21px;color:var(--azul);stroke:var(--azul)} .sp-ok{margin:0;padding:2px 16px 14px;font-size:14.5px;color:var(--cinza)} .sp-inf{display:flex;align-items:center;justify-content:space-between;border-top:8px solid #f1f4f9;margin-top:6px} .sp-inf .sp-h{padding:12px 16px} .sp-todos{font-size:14px;min-height:44px} .sino-painel li{font-size:15px} .sino-painel li.novo{background:none} .sino-painel li small,.sino-painel .sp-pe{font-size:14px!important;color:var(--cinza)!important} .sino-painel li.lido{opacity:1;color:var(--cinza)}
+  .aj-anc{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px} .aj-anc button{min-height:44px;border:1px solid #b9c7dd;background:#fff;color:var(--azul);border-radius:10px;padding:0 14px;font:700 14.5px Nunito,sans-serif;cursor:pointer} .aj-g{scroll-margin-top:90px} .aj-g h3{font:700 17px Raleway,sans-serif;margin:22px 0 4px;text-transform:none;letter-spacing:0;color:var(--texto)} .aj-i{border-bottom:1px solid var(--linha)} .aj-i>summary{min-height:48px;display:flex!important;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;cursor:pointer;list-style:none;padding:0;color:var(--texto)} .aj-i>summary::-webkit-details-marker{display:none} .aj-i>summary::after{content:"›";font-size:22px;color:#6b7890;transform:rotate(90deg)} .aj-i[open]>summary::after{transform:rotate(-90deg)} .aj-i>div{font-weight:400;font-size:15px;line-height:1.5;color:#3a4256;padding:0 0 14px}
+  .le-ss{padding:20px 0 8px} .le-ss .ss-t{font:800 24px/1.2 Raleway,sans-serif;color:var(--texto);margin:0;text-transform:none;letter-spacing:-.3px} .le-ss .ss-p{margin:4px 0 0;font-size:16px;color:#4a5468} .le-ss .ss-h{font:700 15px Nunito,sans-serif;color:#b01020;margin:22px 0 2px;text-transform:none;letter-spacing:0} .ss-lin{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--linha);min-height:44px} .ss-lin b{font-size:16px} .ss-lin small{display:block;font-size:14.5px;color:#4a5468;margin-top:2px} .ss-lin .btn{flex:none;margin:0;width:auto} .ss-lin .lnk{flex:none;min-height:44px}
+  #divAuto h3 small{font:400 14px Nunito,sans-serif;color:#5b6478;display:block} #divAuto.le-rec h3:has(small){display:grid;grid-template-columns:1fr auto;align-content:center;padding:10px 0} #divAuto.le-rec h3:has(small)::after{grid-column:2;grid-row:1/span 2}
   .visual-c .minha-topo{justify-content:space-between;font-weight:700} .visual-c .minha-topo select{border-color:#b9c7dd;min-height:46px;min-width:170px}
+  .visual-c .tc-lin>span:first-child{flex:0 0 112px;line-height:1.3} .visual-c .tc-lin select{flex:1;min-width:0} .visual-c .btn.mini{white-space:nowrap;width:auto}
+  .visual-c table.mt-tab.mt-pilha td{width:84px;min-width:0} .visual-c .mt-pilha .mt-cl{line-height:1.2}
+  /* cores dos turnos: as mesmas na tabela, na edição e na legenda */
+  .visual-c{--manha:#dce8fa;--tarde:#e9dff8;--evento:#fbe6b4;--dsr:#eceff4;--feriado:#dfe4ec;--fechado:#c9d1dd} .visual-c .cel.manha,.tp-manha{background:var(--manha)} .visual-c .cel.tarde,.tp-tarde{background:var(--tarde)} .visual-c .cel:is(.evento,.especial),.tp-evento{background:var(--evento);color:var(--tinta)} .visual-c .cel.dsr{background:var(--dsr);color:#4b576b} .visual-c .cel.feriado{background:var(--feriado);color:#3a475c}
+  .le-leg{display:flex;flex-wrap:wrap;gap:6px 16px;padding:14px 20px 8px;font-size:14px;color:#3a475c} .le-leg span{display:inline-flex;align-items:center;gap:6px} .le-leg i{width:16px;height:16px;border-radius:4px} .le-leg span:last-child{margin-left:auto;color:var(--cinza)}
+  .visual-c #vSemana>.legenda{justify-content:flex-start;gap:6px 18px;margin:16px 0 10px;font-size:14px;color:#3a475c} #assistente.ass-fechado{display:none!important} #leAssBt{margin:12px 8px 12px 0} .visual-c .assistente{border:1px solid #b9c7dd;background:#f5f8fc;border-radius:12px} .visual-c .assistente b{font-size:16px}
   /* tabela da semana */
-  .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:56px;border-bottom:1px solid var(--linha);text-align:center;color:#66738a;font:400 14px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:44px;font-weight:700;font-size:13.5px;color:var(--tinta)} .le-quadro td b{font-size:17px;font-weight:800;color:var(--tinta)}
+  .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:56px;border-bottom:1px solid var(--linha);text-align:center;color:#4f5c73;font:400 14px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:44px;font-weight:700;font-size:13.5px;color:var(--tinta)} .le-quadro td b{display:block;margin:0 2px;padding:7px 0;border-radius:7px;font-size:16.5px;font-weight:800;color:var(--tinta)} .le-quadro tr.pas td b{opacity:.88;font-weight:700} .le-quadro tr.pas td{color:#56637a}
   .le-quadro .eu{background:#f3f7fc} .le-quadro thead .eu,.le-quadro .eu b{color:var(--azul)!important}
   .le-quadro tr>th:first-child{width:64px;text-align:left} .le-quadro tbody button{all:unset;box-sizing:border-box;width:100%;min-height:44px;padding-left:20px;font:800 15.5px/1.25 Nunito,sans-serif;color:var(--tinta);cursor:pointer;display:flex;flex-direction:column;justify-content:center} .le-quadro tbody button:focus-visible{outline:2px solid var(--azul)} .le-quadro small{font-weight:400;font-size:13px;color:#66738a} .le-quadro tbody tr{cursor:pointer} .le-quadro tr.sel>*{background:#e6eef8} .le-quadro tr.hj>th{box-shadow:inset 5px 0 0 var(--verm)} .le-quadro p{font-size:14.5px;color:var(--cinza);margin:14px 0 4px;line-height:1.45}
   .visual-c .card .tit,.visual-c .card.hoje .tit{color:var(--tinta);font-size:19px;padding-top:20px} .visual-c body:not(.editando) .card .cel .hor{font-size:16px}
@@ -4554,12 +4750,16 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   /* entrada */
   .visual-c body.sem-login{background:var(--marinho)} .visual-c .login-caixa{border:0;border-radius:16px;padding:30px 24px;text-align:left;box-shadow:0 18px 50px #00142e59} .visual-c .login-caixa h2{color:var(--tinta);text-align:left;font-size:24px;letter-spacing:-.3px;margin-bottom:10px} .visual-c .login-caixa p{line-height:1.5;color:var(--cinza);font-size:14.5px} .visual-c .login-caixa input{border-color:#b9c7dd;min-height:50px} .visual-c .login-caixa .btn{min-height:50px} .visual-c .login-caixa .ou{line-height:1.45}
 }
+@media print{ #vSemana{zoom:.74!important} .cel .hor{line-height:1.25} .le-evp{display:none!important} #eventos{break-inside:avoid} .assinaturas{margin-top:34px!important;padding-top:0!important} main{padding-bottom:0!important} }
 @media (prefers-reduced-motion:reduce){ .visual-c *{transition:none!important;scroll-behavior:auto!important} }
-@media screen and (min-width:761px){ .le-quadro{display:none!important} .visual-c .le-hora{font-size:50px} .visual-c .le-tri{max-width:420px} .visual-c .faixa{z-index:6} .visual-c #vHoje .acoes{max-width:420px} .visual-c :is(#vSemana,#vTarefas)>.semana{justify-content:center} .visual-c :is(.fech-foto label.btn,#btnFech){max-width:420px} }
-@media screen and (max-width:760px){ .visual-c body:not(.editando) .pular-dia{display:none} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} .visual-c .topo{padding:10px 20px}
+@media screen and (max-width:760px){ #edBarra{bottom:calc(66px + env(safe-area-inset-bottom))} }
+@media screen and (min-width:761px){ .visual-c #vSemana>.legenda{display:flex} .visual-c #tabela .cel .hor{white-space:normal;line-height:1.35} .ed-in{display:flex;align-items:center;justify-content:space-between;gap:20px} #edBarra p{margin:0} .ed-bts{flex:0 0 420px} .le-quadro{display:none!important} .visual-c .le-hora{font-size:50px} .visual-c .le-tri{max-width:420px} .visual-c .faixa{z-index:6} .visual-c #vHoje .acoes{max-width:420px} .visual-c :is(#vSemana,#vTarefas)>.semana{justify-content:center} .visual-c :is(.fech-foto label.btn,#btnFech){max-width:420px} }
+@media screen and (max-width:360px){ .le-quadro thead th,.le-quadro td{font-size:12.5px!important;letter-spacing:-.2px!important} .faixa .aba{flex:1 1 auto!important;padding-left:1px!important;padding-right:1px!important;letter-spacing:-.2px} }
+  @media screen and (max-width:760px){ #relBox .rel-tab{overflow:visible;-webkit-mask:none!important;mask:none!important} #relBox :is(table,tbody){display:block;min-width:0;width:100%} #relBox tr:first-child{display:none} #relBox tr{display:grid;grid-template-columns:1fr auto;gap:0 12px;padding:12px 0;border-bottom:1px solid var(--linha);background:none} #relBox td{display:block;padding:0;border:0;text-align:left;font-size:14.5px;background:none;height:auto} #relBox td:first-child{font-size:16px} #relBox td.rel-st{grid-column:2;grid-row:1/span 3;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:190px} #relBox .rel-bt{margin:4px 0 0}
+  .visual-c body:not(.editando) .pular-dia{display:none} .visual-c body.editando #vSemana>.legenda{display:flex} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} .visual-c .topo{padding:10px 20px}
   .visual-c .faixa .aba{position:relative} .visual-c .faixa .aba.ativa::before{content:"";position:absolute;top:-7px;left:50%;width:28px;margin-left:-14px;height:3px;border-radius:0 0 3px 3px;background:var(--azul)}
-  .visual-c #diasTar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px} .visual-c #diasTar button{min-width:0;padding:6px 0;border:0;background:#f5f7fb;border-radius:8px;font:700 13px/1.25 Nunito,sans-serif;white-space:normal} .visual-c #diasTar button.ativo{background:var(--azul);color:#fff} }
-@media screen and (max-width:350px){ .visual-c .faixa .aba{font-size:11.5px;padding-left:0;padding-right:0} .visual-c .semana b{font-size:15px!important} .visual-c .le-quadro td{font-size:13px} }`; document.head.appendChild(st); })();
+  .visual-c #diasTar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px} .visual-c #diasTar button{min-width:0;min-height:52px;padding:6px 0;border:0;background:#f5f7fb;border-radius:8px;font:700 13px/1.25 Nunito,sans-serif;white-space:normal} .visual-c #diasTar button.ativo{background:var(--azul);color:#fff} }
+@media screen and (max-width:350px){ .le-ler i{display:none} .visual-c .faixa .aba{font-size:11.5px;padding-left:0;padding-right:0} .visual-c .semana b{font-size:15px!important} .visual-c .le-quadro td{font-size:13px} }`; document.head.appendChild(st); })();
 // ===== Supervisor (papel "leitura"): só vê. O banco também recusa; aqui a tela não oferece o que ele não pode fazer. =====
 const soVe=()=>papel==="leitura";
 { const st=document.createElement("style"); st.textContent=`
