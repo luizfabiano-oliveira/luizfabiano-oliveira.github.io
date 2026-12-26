@@ -633,6 +633,8 @@ const linhaHorario = c => { if(c.x) return c.x; if(c.semIv) return hm(min(c.h))+
 const iso = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 function segunda(d){ d=new Date(d); d.setHours(12,0,0,0); d.setDate(d.getDate()-((d.getDay()+6)%7)); return d; }
 const esc = s => String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// o banco guarda CHECK LIST e CHECK BAR; na tela aparece em português
+function emPt(t){ return String(t||"").replace(/check list/gi,"Lista de conferência").replace(/check bar/gi,"Conferência do bar"); }
 
 // ===== Dados =====
 // Ficam no banco online (Supabase). O aparelho guarda uma cópia para abrir mais rápido e sem internet.
@@ -1264,7 +1266,7 @@ function desenharHistorico(){
   const k=iso(inicio), l=historicoSemana.filter(x=>x.semana===k).slice(0,10);
   if(!l.length){ el.innerHTML="<h3>Histórico de Mudanças</h3><div style='color:var(--cinza)'>Nenhuma mudança registrada nesta semana.</div>"; return; }
   el.innerHTML="<h3>Histórico de Mudanças</h3><ul class='hist'>"+l.map(x=>{ const q=new Date(x.quando).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-    return "<li><small>"+q+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(x.descricao||"").split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
+    return "<li><small>"+q+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(emPt(x.descricao)).split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
 }
 const nomesPorEmail={};
 function nomeDe(email){ if(email===meuEmail) return meuNome||email; return nomesPorEmail[(email||"").toLowerCase()]||email||""; }
@@ -1746,7 +1748,7 @@ desenharHistorico=function(){
   if(!L.length){ el.innerHTML=tit+"<div style='color:var(--cinza)'>Nada registrado nesta semana. Use as setas acima para ver outras semanas.</div>"; return; }
   el.innerHTML=tit+"<ul class='hist'>"+L.slice(0,20).map(y=>{
     if(y.c) return "<li><small>"+quandoBR(y.q)+" · "+esc(nomeDe(y.c.email))+"</small><br>✓ Deu ciente da escala</li>";
-    const x=y.h; return "<li><small>"+quandoBR(x.quando)+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(x.descricao||"").split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
+    const x=y.h; return "<li><small>"+quandoBR(x.quando)+" · "+esc(nomeDe(x.por))+"</small><br>"+esc(emPt(x.descricao)).split(NL).join("<br>")+(papel==="editor"&&x.antes&&!semanaPassada(inicio)?" <button class='btn linha' style='padding:4px 8px' onclick='desfazerHistorico("+x.id+")'>Desfazer</button>":"")+"</li>"; }).join("")+"</ul>";
 };
 const desenharAntesB2=desenhar;
 desenhar=function(){
@@ -2066,7 +2068,7 @@ async function carregarSino(forcar){
     if(!r.error) r.data.forEach(x=>{ const t=(x.depois&&x.depois.tipo)||""; if(x.por===meuEmail) return;
       if(t==="tarefas") L.push({q:x.quando,ic:ICO.ok,tx:"A divisão de tarefas de "+dmSemana(x.semana)+" foi liberada.",ir:"tarefas",sem:x.semana});
       else if(t==="senha_liberada"||t==="equipe"){ if(papel==="editor") L.push({q:x.quando,ic:ICO.pes,tx:(x.descricao||"").split(NL)[0],ir:"config"}); }
-      else if(t!=="exportacao"&&t!=="relatorio") L.push({q:x.quando,ic:ICO.cal,tx:"A escala de "+dmSemana(x.semana)+" mudou: "+(x.descricao||"").split(NL).slice(0,2).join(" / "),ir:"semana",sem:x.semana}); });
+      else if(t!=="exportacao"&&t!=="relatorio") L.push({q:x.quando,ic:ICO.cal,tx:"A escala de "+dmSemana(x.semana)+" mudou: "+emPt(x.descricao).split(NL).slice(0,2).join(" / "),ir:"semana",sem:x.semana}); });
   }catch(e){}
   try{ const r=await sb.from("fechamentos").select("data,email,nome,registrado_em").gte("registrado_em",desde).order("registrado_em",{ascending:false}).limit(20);
     if(!r.error) r.data.filter(f=>f.email!==meuEmail).forEach(f=>L.push({q:f.registrado_em,ic:ICO.cad,tx:"Fechamento de "+nomeFech(f)+" · "+dataBR(f.data)+" às "+horaBelem(f.registrado_em),ir:"fechamento"}));
@@ -4039,7 +4041,7 @@ let cienteMud={}, cienteMudEm={};
 async function carregarCienteMud(k,upd){ if(!sb||soSalvo||!entrou||cienteMudEm[k]===upd) return; cienteMudEm[k]=upd;
   try{ const meu=(cientes[k]||[]).find(c=>c.email===meuEmail); let q=sb.from("historico").select("descricao,quando,depois").eq("semana",k).order("quando",{ascending:false}).limit(10);
     const r=await q; if(r.error) return; const desde=meu?meu.quando:"";
-    const lin=[]; (r.data||[]).filter(x=>!(x.depois&&x.depois.tipo)&&(!desde||x.quando>desde)).forEach(x=>String(x.descricao||"").split(NL).forEach(l=>{ l=l.trim(); if(l&&lin.indexOf(l)<0) lin.push(l); }));
+    const lin=[]; (r.data||[]).filter(x=>!(x.depois&&x.depois.tipo)&&(!desde||x.quando>desde)).forEach(x=>emPt(x.descricao).split(NL).forEach(l=>{ l=l.trim(); if(l&&lin.indexOf(l)<0) lin.push(l); }));
     cienteMud[k]=lin; desenharCiente(); }catch(e){} }
 const desenharCiente_B4=desenharCiente; desenharCiente=function(){ const r=desenharCiente_B4.apply(this,arguments); try{ const el=document.getElementById("avisoCiente"), cx=el&&el.querySelector(".ciente"); if(!cx) return r;
     const k=iso(segunda(new Date())), upd=localStorage.getItem("escalaAP_upd_"+k)||""; carregarCienteMud(k,upd);
