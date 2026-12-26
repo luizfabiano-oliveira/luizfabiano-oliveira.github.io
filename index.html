@@ -4415,6 +4415,7 @@ function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=d
   if(at.innerHTML!==h) at.innerHTML=h;
   if(VISUAL==="C"&&!document.getElementById("leFaixa")) document.getElementById("chegBox").insertAdjacentHTML("afterend","<div id='leFaixa' class='le-faixa' aria-hidden='true'></div>");
   const fx=document.getElementById("leFaixa"), na=document.getElementById("avisoNatal"); if(fx&&na&&fx.nextElementSibling!==na) fx.after(na); // a mensagem do dia fica fora da faixa azul, com cor própria
+  leSeloRecado(na);
   leEventos();
   // aviso de ausência esperando a coordenação nunca fica escondido
   const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend);
@@ -4427,6 +4428,14 @@ const desenharPainelVivo_LE=desenharPainelVivo; desenharPainelVivo=function(){ c
 const desenharAusCheg_LE=desenharAusCheg; desenharAusCheg=function(){ const r=desenharAusCheg_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharRelHoje_LE=desenharRelHoje; desenharRelHoje=function(){ const r=desenharRelHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharAtalhosHoje_LE=desenharAtalhosHoje; desenharAtalhosHoje=function(){ const r=desenharAtalhosHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
+// selo da mensagem do dia: estrela no Natal, fogos no Ano Novo
+function leSeloRecado(na){ if(VISUAL!=="C"||!na||na.querySelector(".le-selo")) return;
+  const raio=(g,r1,r2)=>{ const a=g*Math.PI/180, x=Math.sin(a), y=-Math.cos(a); return "M"+(x*r1).toFixed(1)+" "+(y*r1).toFixed(1)+"L"+(x*r2).toFixed(1)+" "+(y*r2).toFixed(1); };
+  const n=[...Array(24).keys()], fundo="<path d='"+n.map(i=>raio(i*15,30,120)).join("")+"' stroke='#fff' stroke-opacity='.16'/>";
+  const fig=anoNovo()?"<path d='"+n.filter(i=>i%2===0).map(i=>raio(i*15,i%4?9:7,i%4?15:20)).join("")+"' stroke='#fff' stroke-width='2' stroke-linecap='round'/><circle r='2.4' fill='#fff' stroke='none'/>"
+    :"<path d='M0-23L3.2-5.6 10-10 5.6-3.2 18 0 5.6 3.2 10 10 3.2 5.6 0 23-3.2 5.6-10 10-5.6 3.2-18 0-5.6-3.2-10-10-3.2-5.6Z' fill='#fff' stroke='none'/>";
+  na.insertAdjacentHTML("afterbegin","<svg class='le-selo' viewBox='-40 -50 80 100' preserveAspectRatio='xMidYMid slice' aria-hidden='true'>"+fundo+fig+"</svg>");
+  na.querySelector(".fechar-natal").innerHTML="<svg viewBox='0 0 24 24' aria-hidden='true'><path d='M5 5l14 14M19 5L5 19'/></svg>"; }
 // Eventos: data, nome e detalhes em colunas (quando a linha segue o formato "Quinta-feira 31/12 – Réveillon – 18h")
 function leEventos(){ if(VISUAL!=="C") return; document.querySelectorAll("#hojeConteudo .bloco > ol, #eventos > ol").forEach(ol=>{ if(ol.dataset.le) return; ol.dataset.le="1"; ol.classList.add("le-ev"); ol.querySelectorAll("li").forEach(li=>{ if(li.children.length) return; const p=li.textContent.split(/\s+[–-]\s+/), m=/^(\S+?)(?:-feira)?\s+(\d\d?\/\d\d)$/.exec(p[0].trim()); if(!m||p.length<2) return;
     li.innerHTML="<time>"+esc(m[1].slice(0,3))+"<b>"+m[2]+"</b></time><span><b>"+esc(p[1])+"</b>"+(p.length>2?"<small>"+esc(p.slice(2).join(", "))+"</small>":"")+"</span>"; }); }); }
@@ -4528,7 +4537,8 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .visual-c :is(#vSemana,#vTarefas)>.semana{padding:4px 0 14px;position:relative;justify-content:space-between} .visual-c #vTarefas>.semana{margin-bottom:18px} .visual-c :is(#vSemana,#vTarefas)>.semana .seta{background:none;color:#fff} .visual-c #vSemana>.semana b,.visual-c #vTarefas>.semana b{font-weight:700}
   .visual-c .aj-q{margin:0;width:44px;height:44px;background:none;color:#fff;border:1px solid #ffffff55;font:700 17px Nunito,sans-serif}
   /* mensagem do dia e avisos: cada um com a sua cor, sempre fora da faixa azul */
-  .visual-c #avisoNatal{background:#fdeff0;color:#4a1518;border:0;border-radius:12px;margin:18px 0 6px;padding:14px 52px 14px 16px;box-shadow:none} .visual-c #avisoNatal b{color:#b30f18;font:700 17px Raleway,sans-serif;letter-spacing:0} .visual-c #avisoNatal span{font-size:15px;margin-top:2px;opacity:1} .visual-c #avisoNatal .fechar-natal{color:#b30f18;background:none;top:6px;right:4px}
+  .visual-c #avisoNatal{background:#fff;color:var(--texto);border:1px solid #ecd5d7;border-radius:14px;margin:20px 0 8px;padding:20px 46px 20px 98px;min-height:62px;box-shadow:0 6px 20px #7a0c141a;overflow:hidden;position:relative;text-align:left} .visual-c #avisoNatal b{display:block;color:#c0101b;font:800 21px/1.2 Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-.3px} .visual-c #avisoNatal span{display:block;font-size:15px;line-height:1.45;margin-top:5px;opacity:1;color:#3a475c;text-wrap:pretty}
+  .le-selo{display:none} .visual-c .le-selo{display:block;position:absolute;left:0;top:0;width:80px;height:100%;background:#c0101b} .visual-c #avisoNatal .fechar-natal{color:#7b8698;background:none;top:2px;right:2px;display:flex;align-items:center;justify-content:center} .visual-c .fechar-natal svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
   .visual-c :is(.aviso-offline,.ciente,.nao-pub,.fech-hoje.falta,.faixa-previa,.a2-ban,.sugest,.pv-avisos){background:#fff7e3;color:#5c4200;border:0;border-radius:12px;padding:14px 16px;font-weight:400;font-size:15px;line-height:1.45;margin-top:14px} .visual-c .aviso-offline.conflito{background:#fdeff0;color:#8f1219} .visual-c .fech-hoje.ok,.visual-c .da-ok{background:#e9f6ee;color:#14532d;border:0;border-radius:12px}
   /* lista do Hoje */
   .visual-c .atalhos{margin-top:4px} .visual-c .atalhos .le-lin{min-height:72px;padding:13px 0;gap:14px;justify-content:flex-start;transition:background-color .15s} .visual-c .atalhos .le-lin:first-child{border-top:0} .visual-c .le-lin:active{background:#f4f7fb} .visual-c .le-lin>span{flex:1} .visual-c .le-lin b{font-size:16.5px;letter-spacing:-.1px} .visual-c .le-lin small{font-size:14.5px;line-height:1.35}
