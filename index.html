@@ -1305,7 +1305,7 @@ function desenharTarefas(){
   if(diaTar===null||diaTar>6) diaTar=iso(segunda(new Date()))===iso(inicio)?idxDia(new Date()):0;
   document.getElementById("diasTar").innerHTML=DIAS.map((d,i)=>{ const dt=new Date(inicio); dt.setDate(dt.getDate()+i); return "<button class='"+(i===diaTar?"ativo":"")+"' onclick='diaTar="+i+";desenharTarefas();desenharCardsTarefas()'>"+SIG[i]+" "+dt.getDate()+"</button>"; }).join("");
   const dt=new Date(inicio); dt.setDate(dt.getDate()+diaTar); const dia=iso(dt), quem=localStorage.getItem("escalaAP_quem")||"", ro=semanaPassada(inicio)||dia<iso(new Date());
-  let h="<tr><th>Local</th>"+COLUNAS.map(c=>"<th>"+c+"</th>").join("")+"</tr>";
+  let h="<tr><th>Local</th>"+COLUNAS.map(c=>"<th>"+(NOME_COL[c]||c)+"</th>").join("")+"</tr>";
   LOCAIS.forEach(l=>{ h+="<tr><td class='l'>"+l+"</td>"+COLUNAS.map(c=>{ const k=dia+"|"+l+"|"+c, val=tarefasSemana[k]||"";
     if(ro) return "<td"+(val&&val===quem?" class='minha'":"")+">"+esc(val)+"</td>";
     return "<td"+(val&&val===quem?" class='minha'":"")+"><select onchange=\"salvarTarefa('"+dia+"','"+l+"','"+c+"',this.value)\"><option value=''></option>"+EQUIPE.map(p=>"<option"+(p.nome===val?" selected":"")+">"+p.nome+"</option>").join("")+"</select></td>"; }).join("")+"</tr>"; });
@@ -1573,7 +1573,7 @@ desenhar=function(){ desenharAntesVisual(); arrumarVisual(); };
 
 
 // ===== Etapa 2 do visual: Tarefas em cartões (celular) e Semana com hoje em destaque =====
-const NOME_COL={"CHECK LIST":"Check List","1ª TEMP":"1ª Temperatura","2ª TEMP":"2ª Temperatura","AMOSTRA":"Amostra","CHECK BAR":"Check Bar"};
+const NOME_COL={"CHECK LIST":"Lista de conferência","1ª TEMP":"1ª Temperatura","2ª TEMP":"2ª Temperatura","AMOSTRA":"Amostra","CHECK BAR":"Conferência do bar"};
 const nomeLocal=l=>l==="TOCTOC"?"TocToc":l.toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase());
 let verPassados=false;
 function desenharCardsTarefas(){
@@ -3435,7 +3435,7 @@ const MT_IC={
  clo:'<path d="M3 18h18"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 9V7"/>'};
 function icArea(l){ const m={"PADARIA":"pao","DOCE":"doce","SALGADO":"salg","TÊNIS":"bola","TOCTOC":"copo","PARQUINHO":"parq","RESTÔ":"talh","CENTRAL":"pred","PRODUÇÃO":"pan","LARENA":"copo","EVENTO":"estr","DIRETORIA":"pred","SUSHI":"talh","HAPPY CENTRAL":"copo","FEIJOADA":"pan"}; const k=m[l]||(l.indexOf("BUFFET")===0?"clo":"estr");
   return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+MT_IC[k]+'</svg>'; }
-const COL_CURTA={"CHECK LIST":"Check List","1ª TEMP":"1ª Temp","2ª TEMP":"2ª Temp","AMOSTRA":"Amostra","CHECK BAR":"Check Bar"};
+const COL_CURTA={"CHECK LIST":"Lista de conferência","1ª TEMP":"1ª Temp","2ª TEMP":"2ª Temp","AMOSTRA":"Amostra","CHECK BAR":"Conferência do bar"};
 let mtDia=null, mtAtual="";
 const horaDe=em=>{ try{ return new Date(em).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } };
 const minhaChave=(v,quem)=>v===quem||respDe(v)===quem;
@@ -3474,7 +3474,7 @@ function desenharPlanilha(){
           const k=mtDia+"|"+l+"|"+c; if(ks.indexOf(k)<0) return "<td class='vz'>·</td>";
           const fd=tarefasFeito[k], pode=podeMarcar(k), est=respDe(tarefasSemana[k])?"<i class='mt-est'>Estag.</i>":"";
           return "<td>"+(pode?"<button class='mt-ok"+(fd?" on":"")+"' data-k=\""+esc(k)+"\" aria-label='"+esc(nomeLocal(l)+" "+COL_CURTA[c])+(fd?" feita":" marcar")+"'>"+(fd?"✓":"")+"</button>":"<span class='mt-ok trav"+(fd?" on":"")+"'>"+(fd?"✓":"")+"</span>")+(fd?"<small>"+horaDe(fd.em)+"</small>":"")+est+"</td>"; }).join("")+"</tr>"; }).join("")+"</tbody></table>";
-      if(mtDia>hj) h+="<div class='mt-dica'>"+(papel==="editor"&&mtDia===TESTE_FUTURO?"Teste: a coordenação pode marcar o ✓ deste sábado antes do dia. Depois do teste, desmarque.":"Dia futuro: o ✓ libera no próprio dia.")+"</div>";
+      if(mtDia>hj) h+="<div class='mt-dica'>"+"Dia futuro: o ✓ libera no próprio dia."+"</div>";
     }
   }
   // equipe ao vivo
@@ -3669,10 +3669,7 @@ window.addEventListener("resize",()=>{ try{ empilharPlanilha(); }catch(e){} });
 const APOIO_SO_NOME=["Gislene","Gislaine","Susiane","Arianne"];
 function ehApoio(v){ return APOIO_SO_NOME.indexOf(v)>=0; }
 function chegouHoje(nome){ if(!nome) return false; if((chegadasHoje||[]).some(x=>x.nome===nome)) return true; try{ const l=JSON.parse(localStorage.getItem("escalaAP_chegLocal")||"null"); return !!l&&l.dia===hojeIso()&&l.nome===nome; }catch(e){ return false; } }
-// EXCEÇÃO SÓ PARA TESTE (24/12 Deco): a conta da coordenação pode marcar ✓ no sábado 26/12 antes do dia. TIRAR depois do teste e NUNCA levar ao site oficial.
-const TESTE_FUTURO=""; // exceção de teste desligada
 const podeMarcar_CH=podeMarcar; podeMarcar=function(k){ const q=k.split("|"), v=tarefasSemana[k]||""; if(!v||ehApoio(v)) return false;
-  if(papel==="editor"&&q[0]===TESTE_FUTURO&&!semanaPassada(inicio)) return true;
   if(!podeMarcar_CH.apply(this,arguments)) return false; if(q[0]!==hojeIso()) return papel==="editor"; return chegouHoje(respDe(v)||v); };
 // Cheguei sem internet: fica guardado no aparelho (libera o ✓) e é enviado quando a internet voltar.
 const marcarChegada_CH=marcarChegada; marcarChegada=async function(){ if(navigator.onLine===false||soSalvo){ const eu=meuNomeEscalaLocal(); if(!eu){ mostrarToast("Sem internet agora. Tente de novo quando tiver sinal."); return; }
@@ -4367,7 +4364,7 @@ const desenharPlanilha_RV=desenharPlanilha; desenharPlanilha=function(){ const r
     const pb=document.querySelector("#mtPlan .mt-prox button.mt-ok"); if(pb){ pb.textContent="✓ Fiz"; pb.classList.add("rv-fiz"); pb.setAttribute("aria-label","Marcar que fiz"); } }catch(e){ console.error(e); } return r; };
 (function(){ const st=document.createElement("style"); st.textContent="#painelVivo .rv-dentro .bloco.aus{border:0;box-shadow:none;padding:8px 0 0;margin:8px 0 0;border-top:1px solid #eef0f5;border-radius:0;background:transparent}#painelVivo .pv-p2 .lnk{min-height:44px}#mtPlan .mt-ok.rv-fiz{width:auto;min-width:72px;padding:0 12px;border-radius:999px;background:#16a34a;color:#fff;font:700 14px Nunito,system-ui,sans-serif}#mtPlan table .rv-falta{font-size:13px;color:#9aa3b5}#mtPlan table .mt-ok.trav:not(.on){border:0;background:transparent}.cfg-esp{font-size:13px;color:#4b5563}#rvEv .sub,#hojeConteudo .rv-sem{margin-top:8px}"; document.head.appendChild(st); })();
 // ===== Layout Essencial (25/12, Luiz escolheu a opção A): fundo branco, linhas finas, uma informação por vez. Só aparência e textos: nenhuma regra muda aqui =====
-// Qual visual aparece: "A" (Essencial) ou "C" (Quadro AP, em teste a pedido do Luiz). Para trocar, mude só esta letra. Para espiar o outro: ?visual=A ou ?visual=C no endereço.
+// Qual visual aparece: "A" (Essencial) ou "C" (Quadro AP, escolhido pelo Luiz). Para trocar, mude só esta letra. Para espiar o outro: ?visual=A ou ?visual=C no endereço.
 const VISUAL_PADRAO="C";
 const VISUAL=(/^[AC]$/.exec((new URLSearchParams(location.search).get("visual")||"").toUpperCase())||[VISUAL_PADRAO])[0];
 document.documentElement.classList.add("visual-"+VISUAL.toLowerCase());
@@ -4551,6 +4548,8 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
   .visual-c .selo-esp{background:#eef3fa;color:#1c3a66;border:0;border-radius:6px;padding:4px 8px;font-weight:600;font-size:13px;line-height:1.35;margin:4px 0 0} .visual-c .dia-trab{background:none;color:var(--cinza);padding:0;font-size:15px}
   .visual-c .lista-minha .aus-av{font:700 14.5px Nunito,sans-serif;color:var(--azul);text-decoration:none} .visual-c .lista-minha .item.hoje{border-left:0!important;padding-left:0;position:relative} .visual-c .lista-minha .item.hoje::before{content:"";position:absolute;left:-20px;top:0;bottom:0;width:5px;background:var(--verm)}
   .visual-c .minha-topo{justify-content:space-between;font-weight:700} .visual-c .minha-topo select{border-color:#b9c7dd;min-height:46px;min-width:170px}
+  .visual-c .tc-lin>span:first-child{flex:0 0 112px;line-height:1.3} .visual-c .tc-lin select{flex:1;min-width:0} .visual-c .btn.mini{white-space:nowrap;width:auto}
+  .visual-c table.mt-tab.mt-pilha td{width:84px;min-width:0} .visual-c .mt-pilha .mt-cl{line-height:1.2}
   /* tabela da semana */
   .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:56px;border-bottom:1px solid var(--linha);text-align:center;color:#66738a;font:400 14px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:44px;font-weight:700;font-size:13.5px;color:var(--tinta)} .le-quadro td b{font-size:17px;font-weight:800;color:var(--tinta)}
   .le-quadro .eu{background:#f3f7fc} .le-quadro thead .eu,.le-quadro .eu b{color:var(--azul)!important}
