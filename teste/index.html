@@ -4827,7 +4827,7 @@ const desenhar_SV=desenhar; desenhar=function(){ const r=desenhar_SV.apply(this,
 const verAba_SV=verAba; verAba=function(){ const r=verAba_SV.apply(this,arguments); telaSoVe(); return r; };
 // ===== Site de teste =====
 const stT=document.createElement("style"); stT.textContent=`#faixaTeste{background:#ffd54a;color:#3b2c00;font:700 13px/1.3 system-ui,sans-serif;text-align:center;padding:7px 12px}
-#btnLink,#caixaCodigo,#telaLogin .ou,button[onclick^="ligarAvis"],.cfg-it:has(#cfgAvisosSub),details:has(>summary #cfgAvisosSub){display:none!important}@media print{#faixaTeste{position:static}}`; document.head.appendChild(stT);
+#loginCodigo{display:block!important}#btnLink,#caixaCodigo,#telaLogin .ou,button[onclick^="ligarAvis"],.cfg-it:has(#cfgAvisosSub),details:has(>summary #cfgAvisosSub){display:none!important}@media print{#faixaTeste{position:static}}`; document.head.appendChild(stT);
 { const f=document.createElement("div"); f.id="faixaTeste"; f.textContent="TESTE: nomes e horários inventados"; document.body.prepend(f); }
 desenhar();
 </script>
