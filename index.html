@@ -4371,7 +4371,7 @@ const desenharPlanilha_RV=desenharPlanilha; desenharPlanilha=function(){ const r
 const VISUAL_PADRAO="C";
 const VISUAL=(/^[AC]$/.exec((new URLSearchParams(location.search).get("visual")||"").toUpperCase())||[VISUAL_PADRAO])[0];
 document.documentElement.classList.add("visual-"+VISUAL.toLowerCase());
-if(VISUAL==="C"){ const tc=document.querySelector("meta[name=theme-color]"); if(tc) tc.content="#003a7a"; }
+if(VISUAL==="C"){ const tc=document.querySelector("meta[name=theme-color]"); if(tc) tc.content="#00336b"; }
 // "9h às 18h24" + "intervalo 12h às 13h", no lugar de "9 – 12/13 – 18:24"
 function horClaro(c){ if(!trabalha(c)) return null; if(c.x) return {h:c.x,iv:""}; const e=min(c.h), iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS)));
   return {h:hBR(e)+" às "+hBR(saidaRel(c)),iv:c.semIv?"":"intervalo "+hBR(iv)+" às "+hBR(iv+60)}; }
@@ -4381,33 +4381,43 @@ function clarearHorarios(){ if(editando) return; const s=carregar(inicio);
 function porHorario(l,c){ const h=l.querySelector(".cel .hor"), t=horClaro(c); if(h&&!h.dataset.claro){ const m=/^DSR ?([12]).*/.exec(h.textContent); if(m){ h.dataset.claro="1"; h.textContent="Folga"; h.insertAdjacentHTML("afterend","<span class='hor-iv'>DSR"+m[1]+"</span>"); return; } if(/^FOLGA (FERIADO|COMPENSATÓRIA)$/.test(h.textContent)) h.textContent=/FERIADO/.test(h.textContent)?"Folga de feriado":"Folga compensatória"; }
   if(!h||!t||!t.iv||h.dataset.claro) return; h.dataset.claro="1"; h.textContent=t.h; h.insertAdjacentHTML("afterend","<span class='hor-iv'>"+t.iv+"</span>"); }
 // Hoje: o turno em letra grande
-const desenharCardTurno_LE=desenharCardTurno; desenharCardTurno=function(){ desenharCardTurno_LE.apply(this,arguments); const el=document.getElementById("cardTurno"), nome=quemSouEu(); if(!el||!nome) return; const t=proximoTurno(nome); if(t.nada) return;
+const hBonita=t=>esc(t).replace(" às "," <span>às</span> ");
+// linha do turno: os dois períodos de trabalho, o intervalo no meio e, durante o turno, onde estamos agora
+function leTrilho(c,agora){ if(!trabalha(c)||c.x||c.semIv) return ""; const e=min(c.h), sa=saidaRel(c); let iv=min(c.iv||(BATIDAS[c.h]?BATIDAS[c.h][0]:hm2(e+INTERVALO_APOS))); if(iv<e) iv+=1440;
+  const p=m=>Math.max(0,Math.min(100,(m-e)*100/(sa-e))).toFixed(1); return "<div class='le-tri' aria-hidden='true'><u style='width:"+p(iv)+"%'></u><u style='left:"+p(iv+60)+"%;right:0'></u>"+(agora!==null&&agora>=e&&agora<=sa?"<s style='left:"+p(agora)+"%'></s>":"")+"</div>"; }
+// quem coordena e não está na escala vê o resumo do dia no lugar do turno
+function leResumoDia(el){ const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), f=s.fechado[i], tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])).sort((a,b)=>min(s.pessoas[a.nome][i].h)-min(s.pessoas[b.nome][i].h)).map(p=>p.nome);
+  el.innerHTML="<div class='card-turno'><div class='le-rot'>"+(f?"Hoje":"Equipe de hoje")+"</div><div class='le-hora'>"+(f?"Clube fechado":tr.length?tr.length+" <span>"+(tr.length>1?"pessoas":"pessoa")+"</span>":"Ninguém")+"</div><div class='le-inf'>"+(f?esc(f.charAt(0)+f.slice(1).toLowerCase()):esc(tr.length>1?tr.slice(0,-1).join(", ")+" e "+tr[tr.length-1]:tr.join("")||"Não há turno na escala de hoje"))+"</div></div>"; }
+const desenharCardTurno_LE=desenharCardTurno; desenharCardTurno=function(){ desenharCardTurno_LE.apply(this,arguments); const el=document.getElementById("cardTurno"), nome=quemSouEu(); if(!el) return; if(!nome){ if(VISUAL==="C"&&papel==="editor") leResumoDia(el); return; } const t=proximoTurno(nome); if(t.nada) return;
   const c=t.c, w=DIAS[idxDia(t.dia)].toLowerCase(), dm=t.dia.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}), h=horClaro(c), tag=el.querySelector(".tag-dia"), info=el.querySelector(".faixa-info");
   const rot=t.agora?"Você está no turno agora":t.d===0?"Seu turno hoje":"Seu próximo turno: "+(t.d===1?"amanhã, "+w:w+", "+dm);
   const extra=info?info.textContent.split(" · ").filter(x=>!/^Intervalo/.test(x)).join(" · "):"";
-  el.innerHTML="<div class='card-turno'>"+(tag?"<div class='le-tag'>"+esc(tag.textContent)+"</div>":"")+"<div class='le-rot'>"+rot+"</div><div class='le-hora'>"+esc(h.h)+"</div>"
+  el.innerHTML="<div class='card-turno'>"+(tag?"<div class='le-tag'>"+esc(tag.textContent)+"</div>":"")+"<div class='le-rot'>"+rot+"</div><div class='le-hora'>"+hBonita(h.h)+"</div>"+(VISUAL==="C"?leTrilho(c,t.agora?new Date().getHours()*60+new Date().getMinutes()+(t.d===-1?1440:0):null):"")
     +(h.iv?"<div class='le-inf'>Intervalo das "+esc(h.iv.replace("intervalo ",""))+"</div>":"")+(c.s?"<div class='le-inf'>Setor: "+esc(nomeSetor(c.s))+"</div>":"")+(extra?"<div class='le-inf'>"+esc(extra)+"</div>":"")+"</div>"; };
 // Hoje: lista simples no lugar dos botões repetidos
 let leEquipe=false;
-function leLinha(id,t,s,acao,mais,num){ return "<button class='le-lin' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+"><span><b>"+t+"</b><small>"+s+"</small></span>"+(VISUAL==="C"&&num!==undefined&&num!==""?"<i class='le-num'>"+num+"</i>":"<i aria-hidden='true'>›</i>")+"</button>"; }
+const LE_IC={leTar:ICO.ok,leFech:ICO.cad,leEq:ICO.eq,leRel:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>'};
+function leLinha(id,t,s,acao,mais,num){ return "<button class='le-lin' id='"+id+"' onclick=\""+acao+"\""+(mais||"")+">"+(VISUAL==="C"?"<em class='le-ic'>"+LE_IC[id]+"</em>":"")+"<span><b>"+t+"</b><small>"+s+"</small></span>"+(VISUAL==="C"&&num!==undefined&&num!==""?"<strong class='le-num'>"+num+"</strong>":"")+"<i aria-hidden='true'>›</i>"+"</button>"; }
 function leIrTarefas(){ verAba("tarefas"); setTimeout(()=>{ const t=document.getElementById("tarMinhas"); if(t) t.scrollIntoView({block:"start"}); },200); }
 function leAbrirEquipe(){ leEquipe=!leEquipe; leArrumarHoje(); }
 function leArrumarHoje(){ const at=document.getElementById("atalhosHoje"), sec=document.getElementById("vHoje"); if(!at||!sec) return; const eu=quemSouEu(), hj=hojeBelem(); let h="";
   if(eu){ const ks=minhasHojeK(eu), f=ks.filter(k=>tarefasFeito[k]).length, p=ks.length-f;
-    h+=leLinha("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":p+" para fazer hoje"+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()","",ks.length?p||"✓":0); }
+    h+=leLinha("leTar","Minhas tarefas",!ks.length?"Nenhuma para hoje":!p?"Todas as "+ks.length+" feitas":(VISUAL==="C"?"Para fazer hoje":p+" para fazer hoje")+(f?", "+f+(f>1?" feitas":" feita"):""),"leIrTarefas()","",ks.length?p||"✓":0); }
   else h+=leLinha("leTar","Tarefas","Ver a divisão da equipe","verAba('tarefas')");
   let fs="Ver os fechamentos", fn=""; try{ const inf=infoDiaFech(hj), feito=(fechLista||[]).find(f=>f.data===hj); fs=feito?"O de hoje já foi enviado":inf.fechado?"Clube sem serviço hoje":!inf.resp?fs:inf.resp===eu?"Hoje é você quem envia, ao sair":"Hoje quem envia é "+esc(inf.resp); if(feito) fn="✓"; else if(!inf.fechado&&inf.resp&&inf.sai) fn=hBR(typeof inf.sai==="number"?inf.sai:min(inf.sai)); }catch(e){}
   h+=leLinha("leFech","Fechamento",fs,"verAba('fechamento')","",fn);
   const rel=document.getElementById("relHoje"); if(rel){ const n=[...rel.querySelectorAll("b")].filter(b=>/^nº/.test(b.textContent)).map(b=>b.textContent), atr=rel.querySelector(".rel-atr"); rel.style.display="none";
-    h+=leLinha("leRel",VISUAL==="C"&&n.length===1?"Relatório semanal":(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)","",n.length===1?n[0].replace(/\D/g,""):""); }
+    h+=leLinha("leRel",(n.length>1?"Relatórios ":"Relatório ")+n.join(" e "),atr?"É seu e está pendente":"É seu nesta semana","verAba('minha');setTimeout(()=>{ const b=document.getElementById('relBox'); if(b) b.scrollIntoView({behavior:'smooth'}); },300)"); }
   const d=new Date(), s=carregar(segunda(d)), i=idxDia(d), fechado=s.fechado[i];
-  if(!fechado){ const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
+  if(fechado) h+=leLinha("leEq","Equipe hoje","Ninguém trabalha hoje","leAbrirEquipe()"," aria-expanded='"+leEquipe+"'"); else { const tr=EQUIPE.filter(p=>trabalha((s.pessoas[p.nome]||[])[i])), fo=EQUIPE.length-tr.length;
     const atr=papel==="editor"?tr.filter(p=>(statusPresenca(p.nome)||{}).cls==="atr").length:0;
     h+=leLinha("leEq","Equipe hoje",(tr.length===1?"1 trabalha":tr.length+" trabalham")+(fo?", "+fo+(fo===1?" está de folga":" estão de folga"):"")+(atr?"<br><em>"+(atr===1?"1 ainda não marcou chegada":atr+" ainda não marcaram chegada")+"</em>":""),"leAbrirEquipe()"," aria-expanded='"+leEquipe+"'",tr.length); }
   if(at.innerHTML!==h) at.innerHTML=h;
   if(VISUAL==="C"&&!document.getElementById("leFaixa")) document.getElementById("chegBox").insertAdjacentHTML("afterend","<div id='leFaixa' class='le-faixa' aria-hidden='true'></div>");
+  const fx=document.getElementById("leFaixa"), na=document.getElementById("avisoNatal"); if(fx&&na&&fx.nextElementSibling!==na) fx.after(na); // a mensagem do dia fica fora da faixa azul, com cor própria
+  leEventos();
   // aviso de ausência esperando a coordenação nunca fica escondido
-  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend&&!fechado);
+  const pend=!!document.querySelector("#painelVivo .tr-card"); sec.classList.toggle("le-fechada",!leEquipe&&!pend);
   const cg=document.querySelector("#chegBox .cheg"); if(cg){ const b=cg.querySelector(":scope > b"), dc=cg.querySelector(".zm-dica"); if(b&&/^Chegada/.test(b.textContent)) b.remove(); if(dc) dc.remove(); }
   document.querySelectorAll("#painelVivo .pv-p").forEach(p=>{ const n=(p.querySelector(".pv-p1 b")||{}).textContent, sp=p.querySelector(".pv-p1 span"), c=(s.pessoas[n]||[])[i], t=horClaro(c); if(sp&&t) sp.textContent=t.h+(c.s?" · "+nomeSetor(c.s):"");
     const ls=[...p.querySelectorAll(":scope > small")]; if(!ls.length) return; const det=document.createElement("details"); det.className="le-det"; det.open=leAbertos.has(n); det.innerHTML="<summary>Ver tarefas</summary>"; ls[0].before(det); ls.forEach(x=>det.appendChild(x));
@@ -4417,6 +4427,9 @@ const desenharPainelVivo_LE=desenharPainelVivo; desenharPainelVivo=function(){ c
 const desenharAusCheg_LE=desenharAusCheg; desenharAusCheg=function(){ const r=desenharAusCheg_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharRelHoje_LE=desenharRelHoje; desenharRelHoje=function(){ const r=desenharRelHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
 const desenharAtalhosHoje_LE=desenharAtalhosHoje; desenharAtalhosHoje=function(){ const r=desenharAtalhosHoje_LE.apply(this,arguments); try{ if(aba==="hoje") leArrumarHoje(); }catch(e){ console.error(e); } return r; };
+// Eventos: data, nome e detalhes em colunas (quando a linha segue o formato "Quinta-feira 31/12 – Réveillon – 18h")
+function leEventos(){ if(VISUAL!=="C") return; document.querySelectorAll("#hojeConteudo .bloco > ol, #eventos > ol").forEach(ol=>{ if(ol.dataset.le) return; ol.dataset.le="1"; ol.classList.add("le-ev"); ol.querySelectorAll("li").forEach(li=>{ if(li.children.length) return; const p=li.textContent.split(/\s+[–-]\s+/), m=/^(\S+?)(?:-feira)?\s+(\d\d?\/\d\d)$/.exec(p[0].trim()); if(!m||p.length<2) return;
+    li.innerHTML="<time>"+esc(m[1].slice(0,3))+"<b>"+m[2]+"</b></time><span><b>"+esc(p[1])+"</b>"+(p.length>2?"<small>"+esc(p.slice(2).join(", "))+"</small>":"")+"</span>"; }); }); }
 // Tarefas: um aviso só no lugar de repetir "Toque em Cheguei primeiro" em cada linha; a divisão automática já autorizada fica recolhida
 let leAuto=false;
 function leArrumarTarefas(){ const v=document.getElementById("vTarefas"); if(!v) return; v.classList.toggle("oculto",aba!=="tarefas"); if(aba!=="tarefas") return; // antes, Tarefas continuava aparecendo em cima das outras abas
@@ -4435,7 +4448,7 @@ function leArrumarSemana(){ const k=iso(inicio), estaSem=iso(segunda(new Date())
   let ed=document.getElementById("leEditar"); if(!ed){ cs.insertAdjacentHTML("afterend","<button class='btn linha so-tela' id='leEditar' onclick='alternarEdicao();window.scrollTo(0,0)'>Editar a escala</button>"); ed=document.getElementById("leEditar"); }
   ed.style.display=papel==="editor"&&!editando&&!semanaPassada(inicio)?"":"none";
   const pv=document.getElementById("previa2"), h3=pv&&pv.querySelector("h3"); if(h3&&!h3.dataset.le){ h3.dataset.le="1"; h3.setAttribute("role","button"); h3.tabIndex=0; const ab=()=>{ lePrev=!lePrev; pv.classList.toggle("le-aberta",lePrev); h3.setAttribute("aria-expanded",String(lePrev)); }; h3.onclick=ab; h3.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); ab(); } }; h3.setAttribute("aria-expanded",String(lePrev)); }
-  if(pv) pv.classList.toggle("le-aberta",lePrev); leQuadro(); }
+  if(pv) pv.classList.toggle("le-aberta",lePrev); leQuadro(); leEventos(); }
 // Opção C: a semana inteira numa tabela, como no quadro da parede. Tocar num dia mostra os horários completos embaixo
 function leQuadro(){ if(VISUAL!=="C") return; const cs=document.getElementById("cards"); if(!cs) return; let q=document.getElementById("leQuadro");
   if(!q){ cs.insertAdjacentHTML("beforebegin","<div id='leQuadro' class='le-quadro so-tela'></div>"); q=document.getElementById("leQuadro"); }
@@ -4493,22 +4506,60 @@ const verAba_LE=verAba; verAba=function(){ const r=verAba_LE.apply(this,argument
 }
 @media screen{
   .visual-a .le-quadro,.visual-a .le-faixa{display:none}
-  .visual-c header{background:#003a7a;color:#fff;border:0} .visual-c .topo .marca small{color:#c9d9ee} .visual-c .circ{background:none;color:#fff;border-color:#ffffff77} .visual-c #btnSino{border-color:transparent} .visual-c .quem-sou{color:#fff} .visual-c #btnEditar{background:#fff;color:#003a7a}
+  /* ---- Opção C: cores, letras e medidas ---- */
+  .visual-c{--marinho:#00336b;--tinta:#0f1c33;--texto:#0f1c33;--cinza:#56637a;--linha:#e3e8f0;--verm:#ff131d;-webkit-tap-highlight-color:transparent}
+  .visual-c body{overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-numeric:lining-nums tabular-nums}
+  .visual-c :is(.lnk,.link-volta,.link-senha){font-family:Nunito,sans-serif;font-weight:700;text-decoration:none;color:var(--azul);padding-left:0} .visual-c #toastAcao .lnk{color:#ffd76a}
+  .visual-c .btn{transition:background-color .15s,transform .1s} .visual-c .btn:active{transform:scale(.985)} .visual-c .btn.linha{border:1px solid #b9c7dd} .visual-c :is(button,a,select,input,summary):focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+  /* cabeçalho */
+  .visual-c header{background:var(--marinho);color:#fff;border:0} .visual-c .logo-ap{width:40px;height:40px} .visual-c .topo .marca{font-size:15px;letter-spacing:.1px} .visual-c .topo .marca small{color:#b9cce6;font-size:13px} .visual-c .quem-sou{color:#fff}
+  .visual-c .circ{background:none;color:#fff;border:1px solid #ffffff55;width:40px;height:40px;font-size:13px} .visual-c #btnSino{border-color:transparent} .visual-c #btnSino svg{width:23px;height:23px;stroke-width:1.6} .visual-c .circ .pt{border-color:var(--marinho)} .visual-c .circ::after{content:"";position:absolute;inset:-4px}
+  .visual-c #btnEditar{background:#fff;color:var(--marinho)}
   /* faixa azul de ponta a ponta */
-  .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#avisoNatal,#leFaixa,#vSemana>.semana,main>section>h2:not(.tit-imp)){background:#003a7a;color:#fff;box-shadow:0 0 0 100vmax #003a7a;clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa){margin-top:-1px} .visual-c body{overflow-x:clip}
-  .visual-c main{padding-top:0} .visual-c #avisoNatal{border:0;padding:12px 48px 8px 0} .visual-c .natal .fechar-natal{color:#fff;top:4px;right:-8px}
-  .visual-c #vHoje>.ola-hoje{padding:14px 0 10px;flex-direction:column} .visual-c .ola-hoje .ola{font-size:21px;font-weight:700} .visual-c .data-hoje{color:#dbe7f6}
-  .visual-c .card-turno{background:none;border:0;padding:0 0 6px;margin:0;color:#fff} .visual-c :is(.le-rot,.le-inf){color:#dbe7f6;font-size:16px} .visual-c .le-hora{font-size:clamp(38px,12.6vw,56px);line-height:1.1;letter-spacing:-2px;margin:4px 0 6px;white-space:normal}
-  .visual-c #chegBox .cheg{background:none;color:#fff;margin:0;padding:10px 0 0} .visual-c #chegBox .btn.cheio{background:#fff;color:#003a7a} .visual-c #chegBox .cheg-obs{color:#dbe7f6}
-  .visual-c #leFaixa{height:26px;position:relative} .visual-c #leFaixa::after,.visual-c main>section>h2:not(.tit-imp)::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:6px;background:linear-gradient(90deg,#004fa3 50%,#ff131d 50%)} .visual-c .atalhos .le-lin:first-child{border-top:0}
-  .visual-c main>section>h2:not(.tit-imp){padding:16px 0 22px;margin-bottom:16px!important;position:relative}
-  .visual-c .le-lin .le-num{font:800 26px Raleway,sans-serif;font-feature-settings:"lnum";color:var(--azul);transform:none!important;white-space:nowrap}
-  .visual-c #vSemana>.semana{padding:6px 0 10px;position:relative} .visual-c #vSemana>.semana::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:6px;background:linear-gradient(90deg,#004fa3 50%,#ff131d 50%)} .visual-c #vSemana .seta{background:none;color:#fff}
-  .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:54px;border-bottom:1px solid var(--linha);text-align:center;color:var(--cinza);font:600 13.5px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:40px;font-weight:700;font-size:13px;color:#46526a} .le-quadro td b{font-size:16px;font-weight:800;color:var(--texto)} .le-quadro .eu,.le-quadro .eu b{color:var(--azul)!important}
-  .le-quadro tr>th:first-child{width:62px;text-align:left} .le-quadro tbody button{all:unset;box-sizing:border-box;width:100%;min-height:44px;padding-left:12px;font:800 15.5px Nunito,sans-serif;color:var(--texto);cursor:pointer;display:flex;flex-direction:column;justify-content:center} .le-quadro tbody button:focus-visible{outline:2px solid var(--azul)} .le-quadro small{font-weight:600;font-size:13px;color:var(--cinza)} .le-quadro tbody tr{cursor:pointer} .le-quadro tr.sel>*{background:#e8f0fa} .le-quadro tr.hj>th{box-shadow:inset 5px 0 0 #ff131d} .le-quadro p{font-size:14.5px;color:var(--cinza);margin:12px 0 4px}
+  .visual-c main{padding-top:0}
+  .visual-c :is(#vHoje>.ola-hoje,#cardTurno,#chegBox,#leFaixa,#vSemana>.semana,#vTarefas>.semana,main>section>h2:not(.tit-imp)){background:var(--marinho);color:#fff;box-shadow:0 0 0 100vmax var(--marinho);clip-path:inset(0 -100vmax);margin:0;border-radius:0} .visual-c :is(#cardTurno,#chegBox,#leFaixa,#vTarefas>.semana){margin-top:-1px}
+  .visual-c #vHoje>.ola-hoje{padding:14px 0 18px;flex-direction:column} .visual-c .ola-hoje .ola{font-size:24px;font-weight:700;letter-spacing:-.2px} .visual-c .data-hoje{color:#b9cce6} .visual-c .data-hoje>*{font-size:15px} .visual-c .data-hoje .selo-esp{display:none}
+  .visual-c .card-turno{background:none;border:0;border-top:1px solid #ffffff26;border-radius:0;padding:16px 0 4px;margin:0;color:#fff} .visual-c :is(.le-rot,.le-inf){color:#c9d9ee;font-size:15px;font-weight:600} .visual-c .le-inf{font-weight:400}
+  .visual-c .le-hora{font:800 clamp(36px,11.6vw,50px)/1.1 Raleway,sans-serif;font-feature-settings:"lnum"!important;letter-spacing:-1.2px;margin:4px 0 10px} .visual-c .le-hora span{font-size:.5em;font-weight:500;letter-spacing:0;color:#c9d9ee}
+  .visual-c .le-tri{position:relative;height:6px;margin:4px 0 12px} .visual-c .le-tri u{position:absolute;top:0;bottom:0;left:0;background:#ffffff;border-radius:3px;opacity:.9} .visual-c .le-tri s{position:absolute;top:-5px;width:4px;height:16px;margin-left:-2px;border-radius:2px;background:var(--verm);box-shadow:0 0 0 2px var(--marinho)}
+  .visual-c #chegBox .cheg{background:none;color:#fff;margin:0;padding:14px 0 0} .visual-c #chegBox .btn.cheio{background:#fff;color:var(--marinho);font-weight:800;min-height:52px} .visual-c #chegBox .cheg-obs{color:#b9cce6;font-size:13.5px} .visual-c #chegBox .chg.pres{background:#ffffff1f;color:#fff}
+  .visual-c #leFaixa{height:24px;position:relative} .visual-c main>section>h2:not(.tit-imp){padding:14px 0 20px;margin-bottom:18px!important;position:relative;font-size:26px;letter-spacing:-.3px;display:flex;align-items:center;justify-content:space-between} .visual-c #vTarefas>h2:not(.tit-imp){margin-bottom:0!important;padding-bottom:6px}
+  .visual-c :is(#leFaixa,#vSemana>.semana,#vTarefas>.semana,main>section:not(#vTarefas)>h2:not(.tit-imp))::after{content:"";position:absolute;left:50%;width:100vw;margin-left:-50vw;bottom:0;height:4px;background:linear-gradient(90deg,#1a6fc9 50%,var(--verm) 50%)}
+  .visual-c :is(#vSemana,#vTarefas)>.semana{padding:4px 0 14px;position:relative;justify-content:space-between} .visual-c #vTarefas>.semana{margin-bottom:18px} .visual-c :is(#vSemana,#vTarefas)>.semana .seta{background:none;color:#fff} .visual-c #vSemana>.semana b,.visual-c #vTarefas>.semana b{font-weight:700}
+  .visual-c .aj-q{margin:0;width:44px;height:44px;background:none;color:#fff;border:1px solid #ffffff55;font:700 17px Nunito,sans-serif}
+  /* mensagem do dia e avisos: cada um com a sua cor, sempre fora da faixa azul */
+  .visual-c #avisoNatal{background:#fdeff0;color:#4a1518;border:0;border-radius:12px;margin:18px 0 6px;padding:14px 52px 14px 16px;box-shadow:none} .visual-c #avisoNatal b{color:#b30f18;font:700 17px Raleway,sans-serif;letter-spacing:0} .visual-c #avisoNatal span{font-size:15px;margin-top:2px;opacity:1} .visual-c #avisoNatal .fechar-natal{color:#b30f18;background:none;top:6px;right:4px}
+  .visual-c :is(.aviso-offline,.ciente,.nao-pub,.fech-hoje.falta,.faixa-previa,.a2-ban,.sugest,.pv-avisos){background:#fff7e3;color:#5c4200;border:0;border-radius:12px;padding:14px 16px;font-weight:400;font-size:15px;line-height:1.45;margin-top:14px} .visual-c .aviso-offline.conflito{background:#fdeff0;color:#8f1219} .visual-c .fech-hoje.ok,.visual-c .da-ok{background:#e9f6ee;color:#14532d;border:0;border-radius:12px}
+  /* lista do Hoje */
+  .visual-c .atalhos{margin-top:4px} .visual-c .atalhos .le-lin{min-height:72px;padding:13px 0;gap:14px;justify-content:flex-start;transition:background-color .15s} .visual-c .atalhos .le-lin:first-child{border-top:0} .visual-c .le-lin:active{background:#f4f7fb} .visual-c .le-lin>span{flex:1} .visual-c .le-lin b{font-size:16.5px;letter-spacing:-.1px} .visual-c .le-lin small{font-size:14.5px;line-height:1.35}
+  .visual-c .le-ic{color:var(--azul)!important;display:flex} .visual-c .le-ic svg{width:24px;height:24px;stroke-width:1.6} .visual-c .le-num{font:700 20px Raleway,sans-serif;font-feature-settings:"lnum";color:var(--tinta);white-space:nowrap} .visual-c .le-lin i{font-size:22px;color:#9aa6ba;margin-left:-4px}
+  .visual-c #vHoje .acoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px} .visual-c #vHoje .acoes .btn{padding:10px 8px;font-size:14.5px} .visual-c .btn.zap{color:#0b7a40;border:1px solid #b9c7dd}
+  .visual-c :is(.bloco h3,.tm-box h3,.rel-box h3,.fech-form h3){font-size:19px;letter-spacing:-.2px} .visual-c .bloco{margin-top:10px;padding-top:20px} .visual-c #hojeConteudo>.bloco:first-child{margin-top:0}
+  .visual-c .le-ev{list-style:none;padding:0;margin:0} .visual-c .le-ev li{display:flex;gap:16px;align-items:flex-start;padding:10px 0;margin:0} .visual-c .le-ev time{width:46px;flex:none;font-size:13.5px;color:var(--cinza);line-height:1.3} .visual-c .le-ev time b{display:block;font-size:15.5px;color:var(--azul);font-weight:800} .visual-c .le-ev li>span b{display:block;font-weight:700;font-size:16px;line-height:1.35} .visual-c .le-ev small{font-size:14.5px;color:var(--cinza)}
+  .visual-c .pv-cab h3 small{color:var(--cinza)} .visual-c .prog{height:5px;border-radius:3px;background:#e8edf5}
+  /* selos discretos */
+  .visual-c .selo-esp{background:#eef3fa;color:#1c3a66;border:0;border-radius:6px;padding:4px 8px;font-weight:600;font-size:13px;line-height:1.35;margin:4px 0 0} .visual-c .dia-trab{background:none;color:var(--cinza);padding:0;font-size:15px}
+  .visual-c .lista-minha .aus-av{font:700 14.5px Nunito,sans-serif;color:var(--azul);text-decoration:none} .visual-c .lista-minha .item.hoje{border-left:0!important;padding-left:0;position:relative} .visual-c .lista-minha .item.hoje::before{content:"";position:absolute;left:-20px;top:0;bottom:0;width:5px;background:var(--verm)}
+  .visual-c .minha-topo{justify-content:space-between;font-weight:700} .visual-c .minha-topo select{border-color:#b9c7dd;min-height:46px;min-width:170px}
+  /* tabela da semana */
+  .le-quadro table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed} .le-quadro th,.le-quadro td{background:none;padding:0 1px;height:56px;border-bottom:1px solid var(--linha);text-align:center;color:#66738a;font:400 14px Nunito,sans-serif;letter-spacing:0} .le-quadro thead th{height:44px;font-weight:700;font-size:13.5px;color:var(--tinta)} .le-quadro td b{font-size:17px;font-weight:800;color:var(--tinta)}
+  .le-quadro .eu{background:#f3f7fc} .le-quadro thead .eu,.le-quadro .eu b{color:var(--azul)!important}
+  .le-quadro tr>th:first-child{width:64px;text-align:left} .le-quadro tbody button{all:unset;box-sizing:border-box;width:100%;min-height:44px;padding-left:20px;font:800 15.5px/1.25 Nunito,sans-serif;color:var(--tinta);cursor:pointer;display:flex;flex-direction:column;justify-content:center} .le-quadro tbody button:focus-visible{outline:2px solid var(--azul)} .le-quadro small{font-weight:400;font-size:13px;color:#66738a} .le-quadro tbody tr{cursor:pointer} .le-quadro tr.sel>*{background:#e6eef8} .le-quadro tr.hj>th{box-shadow:inset 5px 0 0 var(--verm)} .le-quadro p{font-size:14.5px;color:var(--cinza);margin:14px 0 4px;line-height:1.45}
+  .visual-c .card .tit,.visual-c .card.hoje .tit{color:var(--tinta);font-size:19px;padding-top:20px} .visual-c body:not(.editando) .card .cel .hor{font-size:16px}
+  /* Tarefas e Fechamento */
+  .visual-c .fech-foto{display:block;margin-bottom:12px} .visual-c .fech-foto label.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;border-style:dashed;box-sizing:border-box} .visual-c #btnFech{width:100%;min-height:52px} .visual-c .fech-form textarea,.visual-c #fechJust{border-color:#b9c7dd} .visual-c .cal button{border:0;background:#f5f7fb;border-radius:8px;font-weight:600} .visual-c .cal button.pend{background:#fdeff0} .visual-c .cal button.tem{background:#e9f6ee} .visual-c .cal button.fut{background:none} .visual-c .cal button.hj{box-shadow:inset 0 0 0 2px var(--azul);text-decoration:none;color:var(--azul)} .visual-c .leg-fech .l-hj::before{border-color:var(--azul)}
+  .visual-c .cfg-it{padding-left:0;padding-right:0} .visual-c .tag-chefia{background:#eef3fa;color:#1c3a66;border:0}
+  /* menu de baixo */
+  .visual-c .faixa .aba{font-weight:600;color:#5c687e} .visual-c .faixa .aba svg{stroke-width:1.6} .visual-c .faixa .aba.ativa{color:var(--azul);font-weight:800}
+  /* entrada */
+  .visual-c body.sem-login{background:var(--marinho)} .visual-c .login-caixa{border:0;border-radius:16px;padding:30px 24px;text-align:left;box-shadow:0 18px 50px #00142e59} .visual-c .login-caixa h2{color:var(--tinta);text-align:left;font-size:24px;letter-spacing:-.3px;margin-bottom:10px} .visual-c .login-caixa p{line-height:1.5;color:var(--cinza);font-size:14.5px} .visual-c .login-caixa input{border-color:#b9c7dd;min-height:50px} .visual-c .login-caixa .btn{min-height:50px} .visual-c .login-caixa .ou{line-height:1.45}
 }
-@media screen and (min-width:761px){ .le-quadro{display:none!important} .visual-c .le-hora{font-size:56px} .visual-c .faixa{z-index:6} }
-@media screen and (max-width:760px){ .visual-c body:not(.editando) .pular-dia{display:none} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} }`; document.head.appendChild(st); })();
+@media (prefers-reduced-motion:reduce){ .visual-c *{transition:none!important;scroll-behavior:auto!important} }
+@media screen and (min-width:761px){ .le-quadro{display:none!important} .visual-c .le-hora{font-size:50px} .visual-c .le-tri{max-width:420px} .visual-c .faixa{z-index:6} .visual-c #vHoje .acoes{max-width:420px} .visual-c :is(#vSemana,#vTarefas)>.semana{justify-content:center} .visual-c :is(.fech-foto label.btn,#btnFech){max-width:420px} }
+@media screen and (max-width:760px){ .visual-c body:not(.editando) .pular-dia{display:none} .visual-c .le-quadro{margin:0 -20px} .visual-c .le-quadro p{padding:0 20px} .visual-c #vSemana>.volta-sem:empty{margin:0} .visual-c .topo{padding:10px 20px}
+  .visual-c .faixa .aba{position:relative} .visual-c .faixa .aba.ativa::before{content:"";position:absolute;top:-7px;left:50%;width:28px;margin-left:-14px;height:3px;border-radius:0 0 3px 3px;background:var(--azul)}
+  .visual-c #diasTar{display:grid;grid-template-columns:repeat(7,1fr);gap:4px} .visual-c #diasTar button{min-width:0;padding:6px 0;border:0;background:#f5f7fb;border-radius:8px;font:700 13px/1.25 Nunito,sans-serif;white-space:normal} .visual-c #diasTar button.ativo{background:var(--azul);color:#fff} }
+@media screen and (max-width:350px){ .visual-c .faixa .aba{font-size:11.5px;padding-left:0;padding-right:0} .visual-c .semana b{font-size:15px!important} .visual-c .le-quadro td{font-size:13px} }`; document.head.appendChild(st); })();
 desenhar();
 </script>
 </body>
